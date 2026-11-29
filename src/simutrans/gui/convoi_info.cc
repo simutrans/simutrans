@@ -543,6 +543,21 @@ koord3d convoi_info_t::get_weltpos( bool set )
 	}
 }
 
+// helper for sort
+struct compare_distance_koord3d
+{
+	const koord3d ref;
+
+	compare_distance_koord3d(const koord3d& ref_coord) : ref(ref_coord) {}
+
+	// Returns true if k1 is closer to the reference point than k2
+	bool operator()(const koord3d& k1, const koord3d& k2) const
+	{
+		// koord_distance returns the taxicab/Manhattan distance between two points
+		return koord_distance(ref, k1) < koord_distance(ref, k2);
+	}
+};
+
 
 /**
  * This method is called if an action is triggered
@@ -599,6 +614,7 @@ bool convoi_info_t::action_triggered( gui_action_creator_t *comp, value_t v)
 				waytype_t wt = cnv->get_schedule()->get_waytype();
 
 				home_depot.clear_elements();
+				vector_tpl<koord3d> depot_list;
 				for (depot_t* const d : depot_t::get_depot_list()) {
 					if (d->get_owner() != cnv->get_owner()) {
 						continue;
@@ -610,6 +626,16 @@ bool convoi_info_t::action_triggered( gui_action_creator_t *comp, value_t v)
 					if (electric && !welt->lookup(k)->get_weg(wt != tram_wt ? wt : track_wt)->is_electrified()) {
 						continue;
 					}
+					depot_list.append(k);
+				}
+				// now sort the list by distance to convoi front
+				const koord reference_point = cnv->front()->get_pos().get_2d();
+				std::sort(depot_list.begin(), depot_list.end(), [&reference_point](const koord3d& a, const koord3d& b) {
+					// C++ Lambda function using the reference
+					return koord_distance(reference_point, a) < koord_distance(reference_point, b);
+					});
+				// and finally fill the combobox
+				for (koord3d const k : depot_list) {
 					// so no a possible depot
 					home_depot.new_component<scrollitem_koord3d_t>(k);
 					if (home == k) {
