@@ -3986,30 +3986,44 @@ sint64 convoi_t::get_stat_converted(int month, int cost_type) const
 
 const char* convoi_t::send_to_depot(bool local)
 {
-	// iterate over all depots and try to find shortest route
-	route_t *shortest_route = new route_t();
-	route_t *route = new route_t();
+	route_t* shortest_route = new route_t();
 	koord3d home = koord3d::invalid;
-	vehicle_t *v = front();
-	for(depot_t* const depot : depot_t::get_depot_list()) {
-		if (depot->get_waytype() != v->get_desc()->get_waytype()  ||  depot->get_owner() != get_owner()) {
-			continue;
-		}
-		koord3d pos = depot->get_pos();
-
-		if(!shortest_route->empty()  &&  koord_distance(pos, get_pos()) >= shortest_route->get_count()-1) {
-			// the current route is already shorter, no need to search further
-			continue;
-		}
-		if (v->calc_route(get_pos(), pos, 50, route)) { // do not care about speed
-			if(  route->get_count() < shortest_route->get_count()  ||  shortest_route->empty()  ) {
-				// just swap the pointers
-				sim::swap(shortest_route, route);
-				home = pos;
+	vehicle_t* v = front();
+	// first try home depot
+	if (grund_t* gr = welt->lookup(home_depot)) {
+		if (depot_t* depot = gr->get_depot()) {
+			if (depot->get_waytype() == v->get_desc()->get_waytype() || depot->get_owner() == get_owner()) {
+				// usable depot: Ist there a route?
+				if (v->calc_route(get_pos(), home_depot, 50, shortest_route)) {
+					home = home_depot;
+				}
 			}
 		}
 	}
-	delete route;
+	// home depot invalid or not reachabl? => search all
+	if(home == koord3d::invalid) {
+		// iterate over all depots and try to find shortest route
+		route_t* route = new route_t();
+		for(depot_t* const depot : depot_t::get_depot_list()) {
+			if (depot->get_waytype() != v->get_desc()->get_waytype()  ||  depot->get_owner() != get_owner()) {
+				continue;
+			}
+			koord3d pos = depot->get_pos();
+
+			if(!shortest_route->empty()  &&  koord_distance(pos, get_pos()) >= shortest_route->get_count()-1) {
+				// the current route is already shorter, no need to search further
+				continue;
+			}
+			if (v->calc_route(get_pos(), pos, 50, route)) { // do not care about speed
+				if(  route->get_count() < shortest_route->get_count()  ||  shortest_route->empty()  ) {
+					// just swap the pointers
+					sim::swap(shortest_route, route);
+					home = pos;
+				}
+			}
+		}
+		delete route;
+	}
 	DBG_MESSAGE("shortest route has ", "%i hops", shortest_route->get_count()-1);
 
 	if (local) {
