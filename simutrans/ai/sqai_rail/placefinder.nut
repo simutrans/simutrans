@@ -23,9 +23,12 @@ class finder {
         }
       }
     }
+
+    //gui.add_message_at(our_player, "get_tiles_near_factory(factory) - area.len(): " + area.len(), world.get_time())
+
     // sort
     sleep()
-    area.sort()
+    //area.sort()
     return area
   }
 
@@ -50,12 +53,15 @@ class finder {
     }
     // sort
     sleep()
-    area.sort()
+    //area.sort()
     return area
   }
 
   static function find_empty_place(area, target)
   {
+
+    //gui.add_message_at(our_player, "find_empty_place(area, target) - area.len(): " + area.len(), world.get_time())
+
     // find place closest to target
     local tx = target.x
     local ty = target.y
@@ -63,10 +69,10 @@ class finder {
     local best = null
     local dist = 10000
     // check for flat and empty ground
-    for(local i = 0; i<area.len(); i++) {
+    for(local i = 0; i < area.len(); i++) {
 
       local h = area[i]
-      if (i>0  &&  h == area[i-1]) continue;
+      if (i > 0  &&  h == area[i-1]) continue;
 
       local x = h >> 16
       local y = h & 0xffff
@@ -83,6 +89,9 @@ class finder {
         }
       }
     }
+
+    //gui.add_message_at(our_player, "find_empty_place(area, target) " + coord3d_to_string(best), best)
+
     return best
   }
 
@@ -91,7 +100,7 @@ class finder {
   {
     local list = []
     // check for flat and empty ground
-    for(local i = 0; i<area.len(); i++) {
+    for(local i = 0; i < area.len(); i++) {
 
       local h = area[i]
       if (i>0  &&  h == area[i-1]) continue;
@@ -107,6 +116,9 @@ class finder {
         }
       }
     }
+
+    //gui.add_message_at(our_player, "_find_places(area, test /* function */) - list.len(): " + list.len(), world.get_time())
+
     return list.len() > 0 ?  list : []
   }
 
@@ -117,6 +129,7 @@ class finder {
 
   static function _tile_empty(tile)
   {
+    //gui.add_message_at(our_player, "tile.is_empty(): " + tile.is_empty(), tile)
     return tile.is_empty()  &&  tile.get_slope()==0
   }
 
@@ -167,6 +180,8 @@ class finder {
       }
     }
     local can_delete_fields = factory.get_field_count() > factory.get_min_field_count()
+
+    //gui.add_message_at(our_player, "find_station_place(factory, target, unload = false) - : can_delete_fields " + can_delete_fields, world.get_time())
 
     local area = get_tiles_near_factory(factory)
 

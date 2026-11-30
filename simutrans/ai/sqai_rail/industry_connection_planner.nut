@@ -47,6 +47,7 @@ class industry_connection_planner_t extends manager_t
   // 3 = depots
   // 4 = reports
   // 5 = factorys
+  // 6 = route
   print_message_box = 0
   wt_name = ["", "road", "rail", "water"]
 
@@ -125,7 +126,7 @@ class industry_connection_planner_t extends manager_t
       prod = calc_production()
     }
     dbgprint("production = " + prod);
-    if ( print_message_box > 0 ) {
+    if ( print_message_box == 5 ) {
       gui.add_message_at(our_player, "production = " + prod, world.get_time())
     }
 
@@ -268,16 +269,18 @@ class industry_connection_planner_t extends manager_t
 
     if (prototyper.step().has_failed()) {
       if ( ::debug.messages && print_message_box == 0 ) gui.add_message_at(our_player, "ERROR # no " + wt_name[wt] + " vehicle found for freight " + freight, world.get_time())
-      if ( print_message_box > 0 ) {
+      if ( print_message_box == 1 ) {
         //local v = valuator_simple_t.valuate_monthly_transport.bindenv(cnv_valuator)
         gui.add_message_at(our_player, "ERROR # no " + wt_name[wt] + " vehicle found for freight " + freight, world.get_time())
+      }
+      if ( print_message_box > 0 ) {
         gui.add_message_at(our_player, "___________________________ End  plan_simple_connection __________________________", world.get_time())
       }
       return null
     }
     local planned_convoy = prototyper.best
     print("best " + planned_convoy.min_top_speed + " / " + planned_convoy.max_speed)
-    if ( print_message_box > 0 ) {
+    if ( print_message_box == 1 ) {
       gui.add_message_at(our_player, "best " + planned_convoy.min_top_speed + " / " + planned_convoy.max_speed, world.get_time())
     }
 
@@ -344,16 +347,29 @@ class industry_connection_planner_t extends manager_t
       p_start = ::finder.find_station_place(fsrc, fdest)
       if ( p_start.len() == 0 ) {
         calc_route = "No route"
+        if ( print_message_box == 6 ) { gui.add_message_at(our_player, "p_start not found ", world.get_time()) }
       } else {
         p_end   = ::finder.find_station_place(fdest, p_start, true)
         if ( p_end.len() == 0 ) {
           calc_route = "No route"
+          if ( print_message_box == 6 ) { gui.add_message_at(our_player, "p_end not found ", world.get_time()) }
         } else {
+          if ( print_message_box == 6 ) { gui.add_message_at(our_player, "p_start and p_end found search route", world.get_time()) }
           calc_route = test_route(our_player, p_start, p_end, planned_way)
         }
       }
-      //gui.add_message_at(our_player, "calc_route: way tiles = " + calc_route.routes.len() + " bridge tiles = " + calc_route.bridge_lens, world.get_time())
-      //gui.add_message_at(our_player, "distance " + distance, world.get_time())
+
+      if ( print_message_box == 6 ) { gui.add_message_at(our_player, "calc_route " + calc_route, world.get_time()) }
+
+      if ( print_message_box == 6 ) {
+        if ( calc_route == "No route" ) {
+          gui.add_message_at(our_player, "no route found ", world.get_time())
+        } else {
+          gui.add_message_at(our_player, "calc_route: way tiles = " + calc_route.routes.len() + " bridge tiles = " + calc_route.bridge_lens, world.get_time())
+          gui.add_message_at(our_player, "distance " + distance, world.get_time())
+        }
+      }
+
       if ( calc_route == "No route" ) {
         //
       } else {

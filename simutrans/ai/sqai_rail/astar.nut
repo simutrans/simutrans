@@ -140,7 +140,9 @@ class astar
       process_node(current_node)
 
       current_node = null
+
     }
+    //gui.add_message_at(our_player, "##119## search() calls_pop = " + calls_pop, world.get_time())
 
     route = []
     if (current_node) {
@@ -154,6 +156,7 @@ class astar
     }
 
     print("Calls: pop = " + calls_pop + ", open = " + calls_open + ", close = " + calls_closed)
+    //gui.add_message_at(our_player, "Calls: pop = " + calls_pop + ", open = " + calls_open + ", close = " + calls_closed, world.get_time())
   }
 
   /**
@@ -463,7 +466,9 @@ class astar_builder extends astar
       add_to_open(ab_node(s, null, 1, dist+1, 0, 0), dist+1)
     }
 
+    //gui.add_message_at(our_player, "##445## search_route() -> search()", world.get_time())
     search()
+    //gui.add_message_at(our_player, "##445## search() ready: route.len() = " + route.len(), world.get_time())
 
     local bridge_tiles = 0
     local count_tree = 0
@@ -477,7 +482,7 @@ class astar_builder extends astar
 
       local last_treeway_tile = null
 
-      for (local i = 1; i<route.len(); i++) {
+      for (local i = 1; i < route.len(); i++) {
         // remove any fields on our routes (only start & end currently)
         remove_field( route[i] )
 
@@ -488,6 +493,8 @@ class astar_builder extends astar
         if (is_tunnel_0 && is_tunnel_1) {
           continue
         }
+
+        //gui.add_message_at(our_player, (i-1) + "  ##497## route[i-1].flag = " + route[i-1].flag + "  " + coord3d_to_string(route[i-1]), world.get_time())
 
         local err
         // build
@@ -1234,9 +1241,22 @@ function set_marker(pos) {
 function remove_field(pos)
 {
   local tile = square_x(pos.x, pos.y).get_ground_tile()
+
+  // min fields from factory not removable
+  local fac_field = tile.find_object(mo_field)
+  if ( fac_field != null) {
+    local fac = fac_field.get_factory()
+    if ( fac.get_field_count() == fac.get_min_field_count() ) {
+      fac_field = null
+    }
+    //gui.add_message_at(our_player, "#147# _tile_empty_or_field(tile) fac_field "  + fac_field, world.get_time())
+  }
+
   local tool = command_x(tool_remover)
-  while(tile.find_object(mo_field)) {
-    tool.work(our_player, pos)
+  if ( fac_field != null ) {
+    while(tile.find_object(mo_field)) {
+      tool.work(our_player, tile)
+    }
   }
 }
 
@@ -3584,8 +3604,7 @@ function check_way_line(start, end, wt, l, c, r_line) {
     if ("err" in result) {
       //gui.add_message_at(our_player, " ### no route found: " + result.err, start)
       return nexttile
-    }
-    else {
+    } else {
       //gui.add_message_at(our_player, " ### route found: length =  " +  result.routes.len(), start)
       // route found, mark tiles
       local marked = {}
@@ -5029,12 +5048,17 @@ function optimize_way_line(route, wt, int_run, o_line) {
         local asf = astar_route_finder(wt)
         local result = asf.search_route([build_tile], [check_way_tile[0]])
         local ii = i - 1
-        foreach(node in result.routes) {
-          local tile = tile_x(node.x, node.y, node.z)
-          route[ii] = tile
-          ii++
+        if ("err" in result) {
+          //gui.add_message_at(our_player, "double way route tunnel not found: " + coord3d_to_string(check_way_tile[0]), check_way_tile[0])
+        } else {
+          foreach(node in result.routes) {
+            local tile = tile_x(node.x, node.y, node.z)
+            route[ii] = tile
+            ii++
+          }
+          reroute = false
         }
-        reroute = false
+
       }
     // END :: build bridges and tunnel - 2 to 4 tiles
 
@@ -5366,8 +5390,8 @@ function check_build_tunnel(route, wt) {
             }
             if ( err == null ) {
               // tunnel way
+              /*local b_tile = null
               local d = tile_list[1].get_way_dirs(wt)
-              local b_tile = null
               switch (d) {
                 case 1:
                   b_tile = tile_x(tile_list[1].x, tile_list[1].y+1, tile_list[1].z)
@@ -5383,15 +5407,61 @@ function check_build_tunnel(route, wt) {
                   break
               }
               local b_tile_text = coord3d_to_string(b_tile) // for debug
+              */
+
               t.set_flags(0)
-              err = t.work(our_player, tile_list[1], b_tile, tunnel_obj.get_name())
-              err = t.work(our_player, b_tile, build_tile, tunnel_obj.get_name())
+              local trial = 0
+              //gui.add_message_at(our_player, " while( dir.is_single(build_tile.get_way_dirs(wt)) ) " + trial, world.get_time())
+              while( dir.is_single(build_tile.get_way_dirs(wt)) ){
+                trial++
+
+                local t1 = tile_x( tile_list[trial].x, tile_list[trial].y, tile_list[1].z )
+                local t2 = tile_x( tile_list[trial+1].x, tile_list[trial+1].y, tile_list[1].z )
+
+                err = t.work(our_player, t1, t2, tunnel_obj.get_name())
+
+                if ( trial == tile_list.len() -2 ) {
+                  break
+                }
+              }
+              //gui.add_message_at(our_player, " while( dir.is_single(build_tile.get_way_dirs(wt)) ) " + trial, world.get_time())
+
+
+              /*err = t.work(our_player, tile_list[1], b_tile, tunnel_obj.get_name())
+              gui.add_message_at(our_player, " build tunnel tile_list[1], b_tile err: " + err, world.get_time())
+
+              if ( err == null ) {
+                err = t.work(our_player, b_tile, build_tile, tunnel_obj.get_name())
+                gui.add_message_at(our_player, " build tunnel b_tile, build_tile err: " + err, world.get_time())
+              }*/
             }
 
-            if (err != null ) {
-              gui.add_message_at(our_player, " build tunnel: " + err, world.get_time())
-              reroute = false
+            if ( dir.is_single(build_tile.get_way_dirs(wt)) ) {
+              //gui.add_message_at(our_player, " build tunnel err: " + err, world.get_time())
               // to do restore way
+              local tool = command_x(tool_remover)
+              tool.work(our_player, tile_list[1])
+              tool.work(our_player, build_tile)
+
+
+              local as = astar_builder()
+              as.builder = way_planner_x(our_player)
+              as.way = way_obj
+              as.builder.set_build_types(way_obj)
+              as.bridger = pontifex(our_player, way_obj)
+              if (as.bridger.bridge == null) {
+                as.bridger = null
+              }
+              local res = as.search_route([tile_list[0]], [tile_list[tile_list.len()-1]], 1)
+
+              if ("err" in res) {
+                reroute = false
+                // todo build tile_list tiles
+              } else {
+                reroute = true
+
+              }
+
             } else {
 
               check_way_tile[0] = tile_list[1]
@@ -5409,14 +5479,14 @@ function check_build_tunnel(route, wt) {
     // catenary
     local catenary_obj = null
     if ( route[0].find_object(mo_wayobj) != null ) {
-      catenary_obj = start.find_object(mo_wayobj).get_desc()
+      catenary_obj = route[0].find_object(mo_wayobj).get_desc()
       if ( catenary_obj != null && !catenary_obj.is_available(world.get_time()) ) {
         catenary_obj = find_object("catenary", wt, catenary_obj.get_topspeed())
       }
     }
 
     // restor exist catenary
-    if ( catenary_obj != null ) {
+    if ( catenary_obj != null && tile_list.len() > 3) {
       command_x.build_wayobj(our_player, tile_list[1], build_tile, catenary_obj)
     }
 
@@ -6754,7 +6824,7 @@ function terraform_way(tiles, tiles_build, tr, tl, way_len, d) {
   local b_player = our_player
 
   // 21 message slope
-  local print_message_box = 21
+  local print_message_box = 0
 
   if ( print_message_box > 0 ) {
     gui.add_message_at(b_player, " ---=> terraform_way() ", world.get_time())
