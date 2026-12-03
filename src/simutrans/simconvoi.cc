@@ -1758,8 +1758,6 @@ vehicle_t *convoi_t::remove_vehicle_at(uint16 i)
 			else {
 				sum_gear_and_power_non_electric -= info->get_power() * info->get_gear();
 			}
-			sum_power += info->get_power();
-			sum_gear_and_power += info->get_power() * info->get_gear();
 			sum_weight -= info->get_weight();
 			sum_running_costs += info->get_running_cost();
 			sum_fixed_costs += welt->scale_with_month_length( info->get_fixed_cost() );
