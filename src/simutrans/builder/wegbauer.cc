@@ -8,6 +8,7 @@
 #include "../simdebug.h"
 #include "../world/simworld.h"
 #include "../tool/simtool.h"
+#include "../simfab.h"
 #include "../simhalt.h"
 #include "../simmesg.h"
 #include "../simintr.h"
@@ -518,6 +519,11 @@ bool way_builder_t::check_building( const grund_t *to, const koord dir ) const
 
 	// check, if we may enter
 	if(building) {
+		if (!to->hat_weg(desc->get_waytype())) {
+			// we cannot go through buildings that has no ways
+			return false;
+		}
+
 		// now check for directions
 		uint8 layouts = building->get_tile()->get_desc()->get_all_layouts();
 		uint8 layout = building->get_tile()->get_layout();
@@ -806,7 +812,7 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 	}
 
 	// universal check for depots/stops/...
-	if(  !check_building( from, zv )  ||  !check_building( to, -zv )  ) {
+	if (!check_building(from, zv)  ||  !check_building(to, -zv)) {
 		warn_fail = "A building blocks the construction";
 		return STEP_OBSTACLE;
 	}
@@ -907,6 +913,29 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 	// where it has always been: it clears stale state, it is not a decision.
 	warn_fail = NULL;
 
+	// we checked already for wrong buildings => so it could be only a field
+	if (to->get_typ() == grund_t::fundament) {
+		if (field_t* field = to->find<field_t>()) {
+			// Here we have a problem. We may be able to remove fields.
+			// But we have no idea how many field we can remove.
+			// So we allow removal, if there is at least one removable fields
+			// (In principle, we could add a field counter of the field removed on this path from the route node per reference)
+			// However, for now we just fail/allow.
+			fabrik_t* fac = field->get_factory();
+			if (fac->get_removable_fields_count() == 0) {
+				// cannot remove any field
+				warn_fail = "Not enough fields would remain.";
+				return STEP_GENERAL;
+			}
+		}
+		else {
+			// no way on buildings
+			warn_fail = "No suitable ground!";
+			return STEP_GENERAL;
+		}
+	}
+
+
 	// now check way specific stuff
 	switch(bautyp&bautyp_mask) {
 
@@ -958,6 +987,12 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 				warn_fail = "No suitable ground!";
 				return STEP_GENERAL;
 			}
+			if (to->get_typ() == grund_t::fundament) {
+				if (gebaeude_t *gb = to->find<gebaeude_t>()) {
+					warn_fail = "No suitable ground!";
+					return STEP_GENERAL;
+				}
+			}
 			if(to->get_weg_nr(0)!=NULL) {
 				// only 90 deg crossings, only a single way
 				ribi_t::ribi w_ribi= to->get_weg_nr(0)->get_ribi_unmasked();
@@ -983,13 +1018,6 @@ way_builder_t::step_failure_t way_builder_t::is_allowed_step(const grund_t* from
 			}
 
 			if(to->get_typ()!=grund_t::tunnelboden) {
-				// only fields are allowed
-				if(to->get_typ()==grund_t::fundament) {
-					if (!to->find<field_t>()) {
-						warn_fail = "No suitable ground!";
-						return STEP_GENERAL;
-					}
-				}
 				// no bridges and monorails here in the air apart from another powerline bridge
 				if (grund_t* to2 = welt->lookup(to->get_pos() + koord3d(0,0,1))) {
 					if (!to2->find<leitung_t>()) {

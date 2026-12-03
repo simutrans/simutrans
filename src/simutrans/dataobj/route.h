@@ -60,10 +60,10 @@ public:
 		const grund_t* gr;
 		sint32 f;        ///< heuristic for cost to reach target
 		sint32 g;        ///< cost to reach this tile
+		uint32 count;    ///< length of route up to here
 		uint8 dir;       ///< driving direction
 		uint8 ribi_from; ///< we came from this direction
-		uint16 count;    ///< length of route up to here
-		uint8 jps_ribi;  ///< extra ribi mask for jump-point search
+		uint8 jps_ribi;  ///< extra ribi mask for jump-point search (or the field count on land)
 
 		/// sort nodes first with respect to f, then with respect to g
 		inline bool operator <= (const ANode &k) const { return f==k.f ? g<=k.g : f<=k.f; }

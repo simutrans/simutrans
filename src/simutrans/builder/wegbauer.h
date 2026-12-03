@@ -145,6 +145,7 @@ public:
 		STEP_FORBIDDEN, // rules forbid this step
 		STEP_CLEARANCE, // low bridge or slope on top
 		STEP_OBSTACLE,  // non-removable thing in the way
+		STEP_FIELD,     // here is a field
 		STEP_GENERAL    // all other reasons
 	};
 
@@ -153,7 +154,7 @@ public:
 	 * it will check
 	 * A) allowed step
 	 * B) if allowed, calculate the cost for the step from @p from to @p to
-	 * if terraform is 2, needs to cehck again
+	 * if terraform is 2, needs to check again
 	 */
 	step_failure_t is_allowed_step(const grund_t *from, const grund_t *to, sint32 *costs, int terraform, bool is_upperlayer = false );
 

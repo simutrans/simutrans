@@ -631,6 +631,8 @@ public:
 	 */
 	void get_fields_list( vector_tpl<grund_t*> &fields_list ) const;
 
+	sint32 get_removable_fields_count() const;
+
 	/// @returns a vector of factories within a rectangle
 	static vector_tpl<fabrik_t *> & sind_da_welche(koord min, koord max);
 

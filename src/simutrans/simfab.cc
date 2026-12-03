@@ -3360,6 +3360,22 @@ void fabrik_t::get_fields_list( vector_tpl<grund_t*> &fields_list ) const
 }
 
 
+// if it has fields:
+// returns the number of fields that can be removed
+// else return zero
+sint32 fabrik_t::get_removable_fields_count() const
+{
+	if (desc->get_field_group()) {
+		// if there are fields
+		sint32 remaining = fields.get_count() - desc->get_field_group()->get_min_fields();
+		if (remaining > 0) {
+			return remaining;
+		}
+	}
+	return 0; // no fields => cannot remove any claiming to belong to this factory ....
+}
+
+
 // Returns a list of goods produced by this factory. The caller must delete
 // the list when done
 slist_tpl<const goods_desc_t*> *fabrik_t::get_produced_goods() const
