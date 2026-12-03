@@ -3581,32 +3581,53 @@ void way_builder_t::build_river()
 
 void way_builder_t::build()
 {
-	if(get_count()<2  ||  get_count() > (uint32)maximum) {
-DBG_MESSAGE("way_builder_t::build()","called, but no valid route.");
+	if (get_count() < 2 || get_count() > (uint32)maximum) {
+		DBG_MESSAGE("way_builder_t::build()", "called, but no valid route.");
 		// no valid route here ...
 		return;
 	}
 	DBG_MESSAGE("way_builder_t::build()", "type=%d max_n=%d start=%d,%d end=%d,%d", bautyp, get_count() - 1, route.front().x, route.front().y, route.back().x, route.back().y);
 
 #ifdef DEBUG_ROUTES
-uint32 ms = dr_time();
+	uint32 ms = dr_time();
 #endif
 
-	if ( (bautyp&terraform_flag)!=0  &&  (bautyp&(tunnel_flag|elevated_flag))==0  &&  bautyp!=river) {
+	if ((bautyp & terraform_flag) != 0 && (bautyp & (tunnel_flag | elevated_flag)) == 0 && bautyp != river) {
 		// do the terraforming
 		do_terraforming();
 	}
 	// first add all new underground tiles ... (and finished if successful)
-	if(bautyp&tunnel_flag) {
+	if (bautyp & tunnel_flag) {
 		build_tunnel_tile();
 		return;
 	}
 
 	// add elevated ground for elevated tracks
-	if(bautyp&elevated_flag) {
+	if (bautyp & elevated_flag) {
 		build_elevated();
 	}
 
+	if ((bautyp & (elevated_flag|tunnel_flag)) == 0) {
+		for (koord3d pos : route) {
+			if (grund_t* gr = welt->lookup(pos)) {
+				if (gr->get_typ() == grund_t::fundament) {
+					if (field_t* f = gr->find<field_t>()) {
+						// remove fundation under fields: ALl other buildigns were checked ...
+						if (const char* msg = f->get_removal_error(player_builder)) {
+							dbg->error("way_builder_t::build()", "Cannot remove fundation at (%s) because %s", pos.get_str(), msg);
+							return;
+						}
+						f->cleanup(player_builder);
+						delete f;
+						// change foundation to boden_t
+						planquadrat_t* pl = welt->access_nocheck(pos.get_2d());
+						boden_t* new_gr = new boden_t(pos, gr->get_grund_hang());
+						pl->boden_ersetzen(gr, new_gr);
+					}
+				}
+			}
+		}
+	}
 
 INT_CHECK("simbau 1072");
 	switch(bautyp&bautyp_mask) {
