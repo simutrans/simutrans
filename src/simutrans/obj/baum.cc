@@ -34,7 +34,8 @@ baum_t::baum_t(loadsave_t *file) :
 	obj_t(),
 	geburt(welt->get_current_month()),
 	tree_id(0),
-	season(0)
+	season(0),
+	spawned(0)
 {
 	rdwr(file);
 }
@@ -42,9 +43,11 @@ baum_t::baum_t(loadsave_t *file) :
 
 baum_t::baum_t(koord3d pos) :
 	obj_t(pos),
-	geburt(welt->get_current_month() - simrand(baum_t::AGE_LIMIT-1)), // generate aged trees, might underflow
 	season(0)
 {
+	uint32 age = simrand(baum_t::AGE_LIMIT - 1); // generate aged trees
+	geburt = welt->get_current_month() - age;
+	spawned = age >= baum_t::SPAWN_PERIOD_START + baum_t::SPAWN_PERIOD_LENGTH;
 	tree_id = (uint8)tree_builder_t::random_tree_id_for_climate( welt->get_climate( pos.get_2d() ) );
 
 	calc_off( welt->lookup( get_pos())->get_grund_hang() );
@@ -52,12 +55,13 @@ baum_t::baum_t(koord3d pos) :
 }
 
 
-baum_t::baum_t(koord3d pos, uint8 type, uint16 age, slope_t::type slope ) :
+baum_t::baum_t(koord3d pos, uint8 type, uint16 age, slope_t::type slope) :
 	obj_t(pos),
 	geburt(welt->get_current_month() - age), // might underflow
 	tree_id(type),
 	season(0)
 {
+	spawned = age >= baum_t::SPAWN_PERIOD_START + baum_t::SPAWN_PERIOD_LENGTH;
 	calc_off( slope );
 	calc_image();
 }
@@ -67,9 +71,9 @@ baum_t::baum_t(koord3d pos, const tree_desc_t *desc) :
 	obj_t(pos),
 	geburt(welt->get_current_month()),
 	tree_id(tree_builder_t::get_id_by_desc(desc)),
-	season(0)
+	season(0),
+	spawned(0)
 {
-
 	calc_off( welt->lookup( get_pos())->get_grund_hang() );
 	calc_image();
 }
@@ -104,6 +108,7 @@ void baum_t::rdwr(loadsave_t *file)
 			// not a tree
 			tree_id = tree_builder_t::get_num_trees();
 		}
+		spawned = age >= baum_t::SPAWN_PERIOD_START + baum_t::SPAWN_PERIOD_LENGTH;
 	}
 	else {
 		const char *c = get_desc()->get_name();
@@ -198,7 +203,7 @@ bool baum_t::check_season(const bool)
 	// take care of birth/death and seasons
 	const uint16 age = get_age();
 
-	if(  age >= baum_t::SPAWN_PERIOD_START  &&  age < baum_t::SPAWN_PERIOD_START + baum_t::SPAWN_PERIOD_LENGTH  ) {
+	if(  !spawned  &&  age >= baum_t::SPAWN_PERIOD_START  &&  age < baum_t::SPAWN_PERIOD_START + baum_t::SPAWN_PERIOD_LENGTH  ) {
 		// only in this month a tree can span new trees
 		// only 1-3 trees will be planted....
 		uint8 const c_plant_tree_max = 1 + simrand( welt->get_settings().get_max_no_of_trees_on_square() );
@@ -212,6 +217,7 @@ bool baum_t::check_season(const bool)
 		}
 
 		// we make the tree four months older to avoid second spawning
+		spawned = true;
 		geburt -= baum_t::SPAWN_PERIOD_LENGTH;
 	}
 
@@ -263,7 +269,8 @@ void baum_t::recalc_off()
 // takes care of slopes
 void baum_t::calc_off(slope_t::type slope, sint8 x_, sint8 y_)
 {
-	const sint16 random = (sint16)( get_pos().x + get_pos().y + get_pos().z + slope + tree_id + geburt );
+	// to avoud jumping of trees after spawning
+	const sint16 random = (sint16)( get_pos().x + get_pos().y + get_pos().z + slope + tree_id + geburt + (spawned*baum_t::SPAWN_PERIOD_LENGTH) );
 
 	// point on tile (imaginary origin at sw corner, x axis: north, y axis: east
 	sint16 x = x_==-128 ? (random + tree_id) & 31  : x_;
@@ -320,5 +327,5 @@ void baum_t::cleanup(player_t *player)
 
 uint16 baum_t::get_age() const
 {
-	return (welt->get_current_month() - (uint32)geburt) % (1<<12);
+	return (welt->get_current_month() - (uint32)geburt) & 0xFFFu;
 }

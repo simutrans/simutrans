@@ -47,7 +47,8 @@ private:
 	/// z-offset, max TILE_HEIGHT_STEP i.e. 4 bits
 	uint8 zoff:4;
 
-	// one bit free ;)
+	///  to avoid jumping of trees after spawning
+	uint8 spawned:1;
 
 	static freelist_tpl<baum_t> fl;
 
