@@ -35,7 +35,7 @@ void gui_building_t::init(const building_desc_t* d, int r)
 				id = desc->get_tile(layout,i,j)->get_foreground(0,0);
 			}
 			if (id != IMG_EMPTY) {
-				gui_image_t *img = new gui_image_t(id, world()->get_active_player_nr());
+				gui_image_t *img = new gui_image_t(id, world()->get_active_player_nr(), ALIGN_NONE, false);
 				img->set_pos(scr_coord( 2*(i-j)*rw4, (i+j)*rw4 ));
 				images.append(img);
 				// compute bounding box
