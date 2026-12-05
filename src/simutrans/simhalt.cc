@@ -523,14 +523,13 @@ haltestelle_t::haltestelle_t(loadsave_t* file)
 }
 
 
-haltestelle_t::haltestelle_t(koord k, player_t* player)
+haltestelle_t::haltestelle_t(koord k, player_t*)
 {
 	self = halthandle_t(this);
 	assert( !alle_haltestellen.is_contained(self) );
 	alle_haltestellen.append(self);
 
 	markers[ self.get_id() ] = current_marker;
-	owners = player ? 1 << player->get_player_nr() : 0;
 
 	last_loading_step = welt->get_steps();
 
@@ -550,7 +549,9 @@ haltestelle_t::haltestelle_t(koord k, player_t* player)
 	last_bar_count = 0;
 
 	init_financial_history();
-	set_permissions(0);
+
+	owners = 0;
+	permissions = 0; // without owners nothing to permit ...
 }
 
 
@@ -2900,6 +2901,9 @@ void haltestelle_t::add_to_station_type( grund_t *gr )
 		if (gb && gb->get_owner_nr() != PLAYER_UNOWNED) {
 			owners |= 1 << gb->get_owner_nr();
 			permissions |= owners;
+			if (owners == (1 << PLAYER_PUBLIC_NR)) {
+				permissions = 0xFFFF;
+			}
 		}
 		return;
 	}
@@ -2907,6 +2911,9 @@ void haltestelle_t::add_to_station_type( grund_t *gr )
 	if (gb && gb->get_owner_nr() != PLAYER_UNOWNED) {
 		owners |= 1 << gb->get_owner_nr();
 		permissions |= owners;
+		if (owners == (1 << PLAYER_PUBLIC_NR)) {
+			permissions = 0xFFFF;
+		}
 	}
 
 	if(  desc==NULL  ) {
