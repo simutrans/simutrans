@@ -157,6 +157,7 @@ bool building_desc_t::is_connected_with_town() const
 		case monument:     // monuments
 		case townhall:     // townhalls
 		case headquarters: // headquarters
+		case attraction_city: // city attractions
 			return true;
 		default:
 			return false;

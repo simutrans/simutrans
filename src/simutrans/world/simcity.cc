@@ -1317,6 +1317,10 @@ void stadt_t::finish_rd()
 	if (!name) {
 		set_name( "simcity" );
 	}
+	else {
+		// some cities loose their name after reloading/construction, not sure why
+		set_name(name);
+	}
 
 	if (!has_townhall) {
 		dbg->warning("stadt_t::finish_rd()", "City %s has no valid townhall after loading the savegame, try to build a new one.", get_name());
