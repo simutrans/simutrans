@@ -929,6 +929,9 @@ void bridge_builder_t::build_ramp(player_t* player, koord3d end, ribi_t::ribi ri
 	weg_t* weg = NULL;
 	if (desc->get_waytype() != powerline_wt) {
 		weg = alter_boden->get_weg(desc->get_waytype());
+		if (weg) {
+			weg->set_gehweg(false);
+		}
 	}
 	// take care of everything on that tile ...
 	bruecke->take_obj_from(alter_boden);

@@ -7,6 +7,8 @@
 	FIX: only clear hints if there are some
 	CHG: ware_t memory now also maintained via freelist
 	FIX: road objs were not always correctly removed, especially with tram and track confusions
+	FIX: newly constructed public stops (eg. oil riggs) were not usable for normals players
+	FIX: cityroads had no correct speed limits
 
 
 Release of 125.0.1 (r12334 on 5-Oct-2026):

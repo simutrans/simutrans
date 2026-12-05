@@ -2954,23 +2954,26 @@ bool update_city_street(koord pos)
 // !!! We should take the bulding size into consideration, missing!!!
 	for(  int i=0;  i<8;  i++  ) {
 		koord check_pos = pos + neighbors[i];
-		if(  grund_t *gr = world()->lookup_kartenboden(check_pos)) {
-			if(  weg_t* const weg = gr->get_weg(road_wt)  ) {
-				// Check if any changes are needed.
-				if(  !weg->hat_gehweg()  ||  weg->get_desc() != stadt_t::city_road) {
-					player_t *sp = weg->get_owner();
-					if(  sp  ){
-						player_t::add_maintenance(sp, -weg->get_desc()->get_maintenance(), road_wt);
-						weg->set_owner(NULL); // make public
+		if (grund_t* gr = world()->lookup_kartenboden(check_pos)) {
+			if (gr->get_typ() == grund_t::boden) {
+				// do not convert bridge ramps or tunnel portals
+				if (weg_t* const weg = gr->get_weg(road_wt)) {
+					// Check if any changes are needed.
+					if (  !weg->hat_gehweg()  ||  weg->get_desc() != stadt_t::city_road  ) {
+						player_t* sp = weg->get_owner();
+						if (sp) {
+							player_t::add_maintenance(sp, -weg->get_desc()->get_maintenance(), road_wt);
+							weg->set_owner(NULL); // make public
+						}
+						weg->set_gehweg(true);
+						if (slope_t::is_way_double(gr->get_weg_hang(), stadt_t::city_road)) {
+							// only set description on double height tiles if we have an image for them
+							weg->set_desc(stadt_t::city_road);
+						}
+						gr->calc_image();
+						minimap_t::get_instance()->calc_map_pixel(check_pos);
+						return true; // update only one road per renovation
 					}
-					weg->set_gehweg(true);
-					if (slope_t::is_way_double(gr->get_weg_hang(), stadt_t::city_road)) {
-						// only set description on double height tiles if we have an image for them
-						weg->set_desc(stadt_t::city_road);
-					}
-					gr->calc_image();
-					minimap_t::get_instance()->calc_map_pixel(check_pos);
-					return true; // update only one road per renovation
 				}
 			}
 		}
@@ -3947,8 +3950,8 @@ bool stadt_t::build_road(const koord k, player_t* player_, bool forced)
 
 							// city roads should not belong to any player => so we can ignore any construction costs ...
 							strasse_t* weg = new strasse_t();
+							weg->set_gehweg(true); // first of speed no obeyed
 							weg->set_desc(city_road);
-							weg->set_gehweg(true);
 							bd->neuen_weg_bauen(weg, ribi_t::nesw[r], player_);
 							bd->calc_image();
 							gr->weg_erweitern(road_wt, ribi_t::backward(ribi_t::nesw[r]));
