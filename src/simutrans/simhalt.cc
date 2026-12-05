@@ -380,6 +380,7 @@ void haltestelle_t::recalc_basis_pos()
 halthandle_t haltestelle_t::create(koord pos, player_t *player)
 {
 	haltestelle_t * p = new haltestelle_t(pos, player);
+	p->set_permissions(0);
 	return p->self;
 }
 
@@ -522,18 +523,18 @@ haltestelle_t::haltestelle_t(loadsave_t* file)
 }
 
 
-haltestelle_t::haltestelle_t(koord k, player_t* )
+haltestelle_t::haltestelle_t(koord k, player_t* player)
 {
 	self = halthandle_t(this);
 	assert( !alle_haltestellen.is_contained(self) );
 	alle_haltestellen.append(self);
 
 	markers[ self.get_id() ] = current_marker;
+	owners = player ? 1 << player->get_player_nr() : 0;
 
 	last_loading_step = welt->get_steps();
 
 	init_pos = k;
-	owners = 0;
 
 	enables = NOT_ENABLED;
 	// force total re-routing
