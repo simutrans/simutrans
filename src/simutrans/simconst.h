@@ -12,9 +12,6 @@
  */
 
 
-// color depth (default assumes RGB565), undefine only for rgb555 builds!
-//#define RGB555
-
 // some clients had no goof IP6 support (or maybe useful for debugging)
 //#define USE_IP4_ONLY
 

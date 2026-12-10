@@ -43,9 +43,9 @@ static image_t* create_textured_tile(const image_t* image_lightmap, const image_
 
 	image_t *image_dest = image_lightmap->copy_rotate(0);
 #if COLOUR_DEPTH != 0
-	PIXVAL* dest = image_dest->get_data();
+	STORED_PIXVAL* dest = image_dest->get_data();
 
-	PIXVAL const* const texture = image_texture->get_data();
+	STORED_PIXVAL const* const texture = image_texture->get_data();
 	sint16        const x_y     = image_texture->get_pic()->w;
 	// now mix the images
 	for (int j = 0; j < image_dest->get_pic()->h; j++) {
@@ -70,7 +70,9 @@ static image_t* create_textured_tile(const image_t* image_lightmap, const image_
 					rgba.b = (bc > 255) ? 255 : bc;
 					rgba.a = 0;	// ignore alpha for light blending
 
-					*dest++ = image_dest->get_pixval(rgba);
+					// always an ordinary RGB555 colour: a mixed colour that happens to equal
+					// a player or light colour must not become one
+					*dest++ = ((rgba.r & 0xF8) << 7) | ((rgba.g & 0xF8) << 2) | (rgba.b >> 3);
 				}
 				else {
 					*dest++ = texture[offset + x];
@@ -93,7 +95,7 @@ static image_t* create_textured_tile(const image_t* image_lightmap, const image_
 /* combines a texture and a lightmap
  * does a very simple stretching of the texture and the mix images
  * BEWARE: Assumes all images but image_lightmap are square!
- * BEWARE: no special colors or your will see literally blue!
+ * special and transparent colors in the mixmap are taken as their RGB
  */
 static image_t* create_alpha_tile(const image_t* image_lightmap, slope_t::type slope, const image_t* image_alphamap)
 {
@@ -107,7 +109,7 @@ static image_t* create_alpha_tile(const image_t* image_lightmap, slope_t::type s
 
 	image_t *image_dest = image_lightmap->copy_rotate(0);
 
-	PIXVAL const* const alphamap  = image_alphamap->get_data();
+	STORED_PIXVAL const* const alphamap  = image_alphamap->get_data();
 	const sint32 x_y     = image_dest->get_pic()->w;
 	const sint32 mix_x_y = image_alphamap->get_pic()->w;
 	sint16 tile_x, tile_y;
@@ -136,7 +138,7 @@ static image_t* create_alpha_tile(const image_t* image_lightmap, slope_t::type s
 	const sint16 corner_nw_y = (x_y / 2) - corner_nw(slope) * tile_raster_scale_y( TILE_HEIGHT_STEP, x_y );
 	const sint16 middle_y = (corner_se_y + corner_nw_y) / 2;
 	// now mix the images
-	PIXVAL* dest = image_dest->get_data();
+	STORED_PIXVAL* dest = image_dest->get_data();
 	for(  int j = 0;  j < image_dest->get_pic()->h;  j++  ) {
 		tile_y = image_dest->get_pic()->y + j;
 		tile_x = *dest++;
@@ -212,15 +214,14 @@ static image_t* create_alpha_tile(const image_t* image_lightmap, slope_t::type s
 
 				// see only the mixmap for mixing
 				//
-				// clear 0x8000 bit as it has special meaning,
-				// confuses rezoom_img() and crashes later
-				PIXVAL px = alphamap[alphamap_offset];
-				if (image_alphamap->is_transparent(px)) {
+				// a special or transparent colour has no meaning in a mask, so use its RGB
+				// (a set 0x8000 bit confuses rezoom_img() and crashes later)
+				STORED_PIXVAL px = alphamap[alphamap_offset];
+				if (px & 0x8000) {
 					image_t::RGBA rgba = image_alphamap->get_rgba(px);
-					rgba.a = 0;
-					px = image_alphamap->get_pixval(rgba);
+					px = ((rgba.r & 0xF8) << 7) | ((rgba.g & 0xF8) << 2) | (rgba.b >> 3);
 				}
-				*dest++ = alphamap[alphamap_offset] & 0x7fff;
+				*dest++ = px;
 				tile_x++;
 			}
 			tile_x += *dest;
@@ -243,7 +244,7 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 #if COLOUR_DEPTH != 0
 	// assumes ref is texture image with no clear runs, full rows.
 	image_t *image_dest = image_t::copy_image(*ref);
-	PIXVAL *const sp2 = image_dest->get_data();
+	STORED_PIXVAL *const sp2 = image_dest->get_data();
 
 	assert(ref->w == ref->y + ref->h  &&  ref->x == 0);
 
@@ -251,7 +252,7 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 	const sint32 height= image->get_pic()->h;
 
 	// decode image and put it into dest
-	const PIXVAL* sp = image->get_data();
+	const STORED_PIXVAL* sp = image->get_data();
 
 	for(int y = 0;  y < height;  y++  ) {
 
@@ -266,7 +267,7 @@ static image_t* create_texture_from_tile(const image_t* image, const image_t* re
 			runlen = (*sp++);
 
 			for(uint16 i=0; i<runlen; i++) {
-				PIXVAL p = *sp++;
+				STORED_PIXVAL p = *sp++;
 
 				// macro to copy pixels into rle-encoded image, with range check
 #				define copypixel(xx, yy) \

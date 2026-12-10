@@ -241,4 +241,16 @@ struct rgb888_t
 };
 
 
+/// RGB565 as used by NETWORK_PIXVAL and SAVED_PIXVAL, whatever the screen format is
+inline uint16 rgb888_to_rgb565(rgb888_t c)
+{
+	return (uint16)( ((c.r & 0xF8) << 8) | ((c.g & 0xFC) << 3) | (c.b >> 3) );
+}
+
+inline rgb888_t rgb565_to_rgb888(uint16 c)
+{
+	return { uint8( ((c >> 11) & 0x1F) * 0xFF / 0x1F ), uint8( ((c >> 5) & 0x3F) * 0xFF / 0x3F ), uint8( (c & 0x1F) * 0xFF / 0x1F ) };
+}
+
+
 #endif

@@ -221,8 +221,8 @@ adjust_image:
 bool image_reader_t::image_has_valid_data(image_t *image_in) const
 {
 #if COLOUR_DEPTH != 0
-	PIXVAL *src = image_in->data;
-	PIXVAL *end = image_in->data + image_in->len;
+	STORED_PIXVAL *src = image_in->data;
+	STORED_PIXVAL *end = image_in->data + image_in->len;
 
 	for( int y = 0;  y < image_in->h;  ++y  ) {
 		// decode line

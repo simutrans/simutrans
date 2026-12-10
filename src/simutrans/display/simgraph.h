@@ -134,6 +134,9 @@ struct simgraph_t
 	/// Get 24bit RGB888 colour from a PIVAL
 	rgb888_t(*get_pixval_rgb)(PIXVAL c);
 
+	/// Get the system colour (PIXVAL) of a 24bit RGB888 colour
+	PIXVAL (*rgb_to_pixval)(rgb888_t rgb);
+
 	/// Environment colours from RGB888 to system format
 	void (*env_t_rgb_to_system_colors)();
 

@@ -212,8 +212,8 @@ public:
 		uint16 rgb10 = val / 31;
 		uint16 alpha = val % 31;
 
-		rgba.r = ((rgb10 & 0x0380) << 14); // 3 bits -> bits 23..21
-		rgba.g = ((rgb10 & 0x0078) << 9); // 4 bits -> bits 15..12
+		rgba.r = ((rgb10 & 0x0380) >> 2); // 3 bits -> bits 7..5
+		rgba.g = ((rgb10 & 0x0078) << 1); // 4 bits -> bits 7..4
 		rgba.b = ((rgb10 & 0x0007) << 5); // 3 bits -> bits 7..5
 
 		rgba.a = 255 - (((alpha + 1) * 255 + 16) / 33);

@@ -477,7 +477,7 @@ void image_writer_t::write_obj(FILE* outfp, obj_node_t& parent, std::string an_i
 
 	if (image.len) {
 		// only called if there is something to store
-		node.write_bytes(outfp, image.len * sizeof(PIXVAL), pixdata);
+		node.write_bytes(outfp, image.len * sizeof(STORED_PIXVAL), pixdata);
 		delete [] pixdata;
 	}
 #elif IMG_VERSION == 1 || IMG_VERSION == 2
@@ -495,7 +495,7 @@ void image_writer_t::write_obj(FILE* outfp, obj_node_t& parent, std::string an_i
 
 	if (image.len) {
 		// only called if there is something to store
-		node.write_bytes(outfp, image.len * sizeof(PIXVAL), pixdata);
+		node.write_bytes(outfp, image.len * sizeof(STORED_PIXVAL), pixdata);
 		delete [] pixdata;
 	}
 #elif IMG_VERSION == 3

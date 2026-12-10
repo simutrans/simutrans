@@ -10,6 +10,7 @@
 #include "translator.h"
 #include "environment.h"
 #include "../simdebug.h"
+#include "../display/simgraph.h"
 #include "../world/simworld.h"
 #include "../world/simcity.h"
 #include "../simhalt.h"
@@ -126,12 +127,23 @@ void gameinfo_t::rdwr(loadsave_t *file)
 
 	file->rdwr_long( size_x );
 	file->rdwr_long( size_y );
-	for( int y=0;  y<MINIMAP_SIZE;  y++  ) {
-		for( int x=0;  x<MINIMAP_SIZE;  x++  ) {
-			// one 16 bit word per pixel is the protocol, whatever a screen pixel is
-			NETWORK_PIXVAL c = (NETWORK_PIXVAL)map_pixval.at(x,y);
-			file->rdwr_short( c );
-			map_pixval.at(x,y) = (PIXVAL)c;
+	for (int y = 0; y < MINIMAP_SIZE; y++) {
+		for (int x = 0; x < MINIMAP_SIZE; x++) {
+			if constexpr (sizeof(PIXVAL) != 2) {
+				// one 16 bit RGB565 word per pixel is the protocol, whatever a screen pixel is
+				if (file->is_loading()) {
+					NETWORK_PIXVAL c = 0;
+					file->rdwr_short(c);
+					map_pixval.at(x, y) = gfx->rgb_to_pixval(rgb565_to_rgb888(c));
+				}
+				else {
+					NETWORK_PIXVAL c = rgb888_to_rgb565(gfx->get_pixval_rgb(map_pixval.at(x, y)));
+					file->rdwr_short(c);
+				}
+			}
+			else {
+				file->rdwr_short(map_pixval.at(x, y));
+			}
 		}
 	}
 

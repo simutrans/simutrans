@@ -160,7 +160,7 @@ PIXVAL tabfileobj_t::get_color(const char *key, PIXVAL def, rgb888_t *color_rgb)
 			}
 
 			// but the functions expect in the system colour (like RGB565)
-			return get_system_color(col);
+			return gfx->rgb_to_pixval(col);
 		}
 		else {
 			// this inputs also hex correct
