@@ -330,20 +330,6 @@ unsigned short *dr_textur_init()
 }
 
 
-/**
- * Transform a 24 bit RGB color into the system format.
- * @return converted color value
- */
-PIXVAL get_system_color(rgb888_t col)
-{
-#ifdef RGB555
-	return ((col.r & 0xF8) << 7) | ((col.g & 0xF8) << 2) | (col.b >> 3); // 15 Bit
-#else
-	return ((col.r & 0xF8) << 8) | ((col.g & 0xFC) << 3) | (col.b >> 3);
-#endif
-}
-
-
 #ifdef MULTI_THREAD
 // multithreaded screen copy ...
 DWORD WINAPI dr_flush_screen(LPVOID /*lpParam*/)

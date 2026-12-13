@@ -820,26 +820,6 @@ int dr_textur_resize(unsigned short **const textur, int tex_w, int const tex_h)
 }
 
 
-/**
- * Transform a 24 bit RGB color into the system format.
- * @return converted color value
- */
-PIXVAL get_system_color(rgb888_t col)
-{
-	/* SDL2->SDL3: SDL_AllocFormat/SDL_FreeFormat became
-	 * SDL_GetPixelFormatDetails, whose result belongs to SDL and must not be
-	 * freed, and SDL_MapRGB gained a palette argument. */
-	const SDL_PixelFormatDetails *details = SDL_GetPixelFormatDetails( SDL_PIXELFORMAT_RGB565 );
-	if(  !details  ) {
-		return 0;
-	}
-
-	const unsigned int ret = SDL_MapRGB( details, NULL, col.r, col.g, col.b );
-	assert( (ret & 0xFFFF0000u) == 0 );
-	return (PIXVAL)ret;
-}
-
-
 /* ----------------------------------------------------------- presentation */
 
 void dr_prepare_flush()

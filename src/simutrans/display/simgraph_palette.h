@@ -45,4 +45,26 @@ static const rgb888_t special_pal[SPECIAL_COLOR_COUNT] =
 };
 
 
+/*
+ * special colors during daytime
+ */
+static rgb888_t display_day_lights[LIGHT_COUNT] = {
+	{ 0x57, 0x65, 0x6F }, // Dark windows, lit yellowish at night
+	{ 0x7F, 0x9B, 0xF1 }, // Lighter windows, lit blueish at night
+	{ 0xFF, 0xFF, 0x53 }, // Yellow light
+	{ 0xFF, 0x21, 0x1D }, // Red light
+	{ 0x01, 0xDD, 0x01 }, // Green light
+	{ 0x6B, 0x6B, 0x6B }, // Non-darkening grey 1 (menus)
+	{ 0x9B, 0x9B, 0x9B }, // Non-darkening grey 2 (menus)
+	{ 0xB3, 0xB3, 0xB3 }, // non-darkening grey 3 (menus)
+	{ 0xC9, 0xC9, 0xC9 }, // Non-darkening grey 4 (menus)
+	{ 0xDF, 0xDF, 0xDF }, // Non-darkening grey 5 (menus)
+	{ 0xE3, 0xE3, 0xFF }, // Nearly white light at day, yellowish light at night
+	{ 0xC1, 0xB1, 0xD1 }, // Windows, lit yellow
+	{ 0x4D, 0x4D, 0x4D }, // Windows, lit yellow
+	{ 0xE1, 0x00, 0xE1 }, // purple light for signals
+	{ 0x01, 0x01, 0xFF }  // blue light
+};
+
+
 #endif

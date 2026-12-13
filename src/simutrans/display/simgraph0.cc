@@ -224,20 +224,30 @@ static uint32          simgraph0_get_zoom_factor()
 	return ZOOM_NEUTRAL;
 }
 
+static rgb888_t simgraph0_get_color_rgb(palette_index_t idx)
+{
+	if(  idx < SPECIAL_COLOR_COUNT  ) {
+		return special_pal[idx];
+	}
+	// the light colours (and the menu greys among them) as simgraph16 has them at day
+	return idx < SPECIAL_COLOR_COUNT + LIGHT_COUNT ? display_day_lights[idx - SPECIAL_COLOR_COUNT] : rgb888_t{ 0,0,0 };
+}
+
+// a PIXVAL is a full RGB565 colour here too, so what a server puts into its
+// minimap preview or saves with its messages is what a client would draw
 static PIXVAL simgraph0_palette_lookup(palette_index_t idx)
 {
-	return idx;
+	return simgraph0_rgb_to_pixval( simgraph0_get_color_rgb(idx) );
 }
 
 static palette_index_t simgraph0_palette_indexof(PIXVAL color)
 {
-	return (palette_index_t)color;
-}
-
-
-static rgb888_t simgraph0_get_color_rgb(palette_index_t idx)
-{
-	return idx < SPECIAL_COLOR_COUNT ? special_pal[idx] : rgb888_t{ 0,0,0 };
+	for(  int i = 0;  i < SPECIAL_COLOR_COUNT;  i++  ) {
+		if(  simgraph0_palette_lookup(i) == color  ) {
+			return (palette_index_t)i;
+		}
+	}
+	return 0;
 }
 
 static rgb888_t simgraph0_get_pixval_rgb(PIXVAL colour)

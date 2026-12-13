@@ -69,14 +69,9 @@ void message_node_t::rdwr(loadsave_t *file)
 		color = c & 0x8000 ? PLAYER_FLAG + (c&(~0x8000)) : gfx->palette_lookup(c);
 	}
 	else {
-		// the saved word is 32 bit because the savegame says so, not because a
-		// screen colour happens to fit in one
-		// a player colour is stored as PLAYER_FLAG + player number, any other colour as RGB565 plus its flags
-		SAVED_PIXVAL saved = (color & PLAYER_FLAG) ? (SAVED_PIXVAL)color
-			: (SAVED_PIXVAL)( (color & ~0xFFFFu) | rgb888_to_rgb565( gfx->get_pixval_rgb( (PIXVAL)(color & 0xFFFFu) ) ) );
-		file->rdwr_long( saved );
-		color = (saved & PLAYER_FLAG) ? (FLAGGED_PIXVAL)saved
-			: (FLAGGED_PIXVAL)( (saved & ~0xFFFFu) | gfx->rgb_to_pixval( rgb565_to_rgb888( (uint16)(saved & 0xFFFFu) ) ) );
+		// Now 32 bit to a
+		// to fit a FLAGGED_PIXVAL
+		file->rdwr_long( color );
 	}
 	file->rdwr_long( time );
 	if(  file->is_loading()  ) {

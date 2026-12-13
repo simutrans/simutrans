@@ -80,11 +80,6 @@ unsigned short *dr_textur_init()
 	return NULL;
 }
 
-PIXVAL get_system_color(rgb888_t)
-{
-	return 1;
-}
-
 void dr_prepare_flush()
 {
 }
