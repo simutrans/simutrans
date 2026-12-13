@@ -1,5 +1,8 @@
 $revision = 0
 
+$env:LANG = "C"
+$end:LC_MESSAGES = "C"
+
 $answer = svnversion
 $has_svn = $?
 #$answer=$answer.Trim("MSP:")
@@ -13,6 +16,7 @@ if($has_svn -and $is_number)
 else
 {
 	# try git
+	$has_svn = $False
 	$answer = git log -1
 	if($?) {
 		# we have git!
@@ -39,9 +43,13 @@ if(!$is_number -and $has_svn) {
 	# svn cammnd exists but not repo
 	$answer = svn info svn://servers.simutrans.org/simutrans
 	$answer = $answer | Select-String -Pattern 'Revision:'
-	$a=$answer.tostring();
-	$answer = $a.Substring(10)
-	$is_number = ($null -ne ($answer -as [int]))
+	$is_number = ($answer  -and $null)
+	if($is_number) {
+		echo "SVN fails to give back a revison (wrong language?"
+		$a=$answer.tostring();
+		$answer = $a.Substring(10)
+		$is_number = ($null -ne ($answer -as [int]))
+	}
 }
 
 if($is_number) {
