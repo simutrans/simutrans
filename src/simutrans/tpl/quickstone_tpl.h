@@ -69,7 +69,6 @@ private:
 		return enlarge();
 	}
 
-public:
 	static uint16 enlarge()
 	{
 		// no free entry found, extend array if possible
@@ -98,6 +97,7 @@ public:
 		return next-1;
 	}
 
+public:
 	/**
 	 * Initializes the tombstone table. Calling init() makes all existing
 	 * quickstones invalid.
@@ -241,9 +241,8 @@ public:
 	 * ATTENTION: This may be harmful. DO not use unless really really needed!
 	 */
 	void set_id(uint16 e) {
-		if (e >= size) {
-			dbg->error("quickstone_tpl::set_id()","id %d is larger than size %d", e, size );
-			return;
+		while (e > size) {
+			enlarge();
 		}
 		entry=e;
 	}
