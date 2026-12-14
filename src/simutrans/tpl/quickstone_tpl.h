@@ -241,6 +241,11 @@ public:
 	 * ATTENTION: This may be harmful. DO not use unless really really needed!
 	 */
 	void set_id(uint16 e) {
+		if (e == 0xFFFF) {
+			dbg->error("quickstone_tpl::set_id()", "0xFFFF is not a valid id");
+			entry = 0;
+			return;
+		}
 		while (e > size) {
 			enlarge();
 		}
