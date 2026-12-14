@@ -28,10 +28,11 @@ sve_info_t::sve_info_t()
 }
 
 
-sve_info_t::sve_info_t(const char *pak_, time_t mod_, sint32 fs)
+sve_info_t::sve_info_t(const char *pak_, time_t mod_, sint32 fs, uint32 ver)
 	: pak("")
 	, mod_time(mod_)
 	, file_size(fs)
+	, version(ver)
 {
 	if(pak_) {
 		pak = pak_;
@@ -42,7 +43,7 @@ sve_info_t::sve_info_t(const char *pak_, time_t mod_, sint32 fs)
 
 bool sve_info_t::operator== (const sve_info_t &other) const
 {
-	return (mod_time==other.mod_time)  &&  (file_size == other.file_size)  &&  (pak.compare(other.pak)==0);
+	return (mod_time==other.mod_time)  &&  (file_size == other.file_size)  &&  (pak.compare(other.pak)==0)  &&  (version == other.version);
 }
 
 
@@ -57,6 +58,7 @@ void sve_info_t::rdwr(loadsave_t *file)
 	free(const_cast<char *>(s));
 	file->rdwr_longlong(mod_time);
 	file->rdwr_long(file_size);
+	file->rdwr_long(version);
 }
 
 
@@ -76,9 +78,17 @@ void sve_cache_t::load_cache()
 		return;
 	}
 
-	// ignore comment
 	const char *text = NULL;
+
+	// ignore comment
 	file.rdwr_str(text);
+
+	// check version
+	file.rdwr_str(text);
+	if (strncmp("version 2", text, 9) != 0) {
+		// old version => rebuild cache
+		return;
+	}
 
 	bool ok = true;
 	do {
@@ -113,6 +123,8 @@ void sve_cache_t::write_cache()
 	}
 
 	const char *text = "Automatically generated file. Do not edit. An invalid file may crash the game. Deleting is allowed though.";
+	file.rdwr_str(text);
+	text = "version 2";
 	file.rdwr_str(text);
 	for(auto const& i : cached_info) {
 		// save only existing files
@@ -149,11 +161,13 @@ const char *sve_cache_t::get_info(const std::string &fname)
 
 	// check hash table
 	sve_info_t *svei = cached_info.get(fname.c_str());
+	uint32 fversion = 0;
 	if (svei   &&  svei->file_size == sb.st_size  &&  svei->mod_time == sb.st_mtime) {
 		// compare size and mtime
 		// if both are equal then most likely the files are the same
 		// no need to read the file for pak_extension
 		pak_extension = svei->pak.c_str();
+		fversion = svei->version;
 		svei->file_exists = true;
 	}
 	else {
@@ -164,7 +178,8 @@ const char *sve_cache_t::get_info(const std::string &fname)
 		pak_extension = test.get_pak_extension();
 
 		// now insert in hash_table
-		sve_info_t *svei_new = new sve_info_t(pak_extension.c_str(), sb.st_mtime, sb.st_size );
+		sve_info_t *svei_new = new sve_info_t(pak_extension.c_str(), sb.st_mtime, sb.st_size, test.get_version_int() );
+		fversion = svei_new->version;
 		// copy filename
 		char *key = strdup(fname.c_str());
 		sve_info_t *svei_old = cached_info.set(key, svei_new);
@@ -173,7 +188,7 @@ const char *sve_cache_t::get_info(const std::string &fname)
 
 	// write everything in string
 	// add pak extension
-	const size_t n = snprintf( date, lengthof(date), "%s - ", pak_extension.c_str());
+	size_t n = snprintf( date, lengthof(date), "%s - ", pak_extension.c_str());
 
 	// add the time too
 	struct tm *tm = localtime(&sb.st_mtime);
@@ -183,8 +198,11 @@ const char *sve_cache_t::get_info(const std::string &fname)
 	else {
 		tstrncpy(date, "??.??.???? ??:??", lengthof(date));
 	}
-
 	date[lengthof(date)-1] = 0;
+#if DEBUG
+	n = n+strlen(date+n);
+	snprintf(date+n, lengthof(date)-n, " - %d.%d", fversion/1000, fversion%1000 );
+#endif
 	return date;
 }
 

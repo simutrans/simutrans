@@ -22,11 +22,12 @@ public:
 	std::string pak;
 	sint64 mod_time;
 	sint32 file_size;
+	uint32 version;
 	bool file_exists;
 
 public:
 	sve_info_t();
-	sve_info_t(const char *pak_, time_t mod_, sint32 fs);
+	sve_info_t(const char *pak_, time_t mod_, sint32 fs, uint32 ver);
 
 public:
 	bool operator==(const sve_info_t &) const;
