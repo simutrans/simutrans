@@ -247,6 +247,9 @@ void simline_t::rdwr_linehandle_t(loadsave_t *file, linehandle_t &line)
 		if (id == INVALID_LINE_ID_OLD) {
 			id = 0;
 		}
+		if (line.get_size() < id) {
+			line.enlarge();
+		}
 		line.set_id(id);
 	}
 }
