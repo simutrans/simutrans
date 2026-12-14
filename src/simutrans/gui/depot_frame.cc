@@ -499,6 +499,14 @@ void depot_frame_t::add_to_vehicle_list(const vehicle_desc_t *info)
 {
 	// Check if vehicle should be filtered
 	const goods_desc_t *freight = info->get_freight_type();
+	const goods_desc_t* filter_freight = freight;
+	if (depot->selected_filter > VEHICLE_FILTER_RELEVANT) {
+		// Filter on specific selected good
+		uint32 goods_index = depot->selected_filter - VEHICLE_FILTER_GOODS_OFFSET;
+		if (goods_index < welt->get_goods_list().get_count()) {
+			filter_freight = welt->get_goods_list()[goods_index];
+		}
+	}
 	// Only filter when required and never filter engines
 	if (depot->selected_filter > 0 && info->get_capacity() > 0) {
 		if (depot->selected_filter == VEHICLE_FILTER_RELEVANT) {
@@ -516,17 +524,13 @@ void depot_frame_t::add_to_vehicle_list(const vehicle_desc_t *info)
 		}
 		else if (depot->selected_filter > VEHICLE_FILTER_RELEVANT) {
 			// Filter on specific selected good
-			uint32 goods_index = depot->selected_filter - VEHICLE_FILTER_GOODS_OFFSET;
-			if (goods_index < welt->get_goods_list().get_count()) {
-				const goods_desc_t *selected_good = welt->get_goods_list()[goods_index];
-				if (freight->get_catg_index() != selected_good->get_catg_index()) {
-					return; // This vehicle can't transport the selected good
-				}
+			if (freight->get_catg_index() != filter_freight->get_catg_index()) {
+				return; // This vehicle can't transport the selected good
 			}
 		}
 	}
 
-	gui_image_list_t::image_data_t* img_data = new gui_image_list_t::image_data_t(info->get_name(), info->get_base_image());
+	gui_image_list_t::image_data_t* img_data = new gui_image_list_t::image_data_t(info->get_name(), info->get_image_id(ribi_t::dir_south, filter_freight));
 
 	if(  info->get_engine_type() == vehicle_desc_t::electric  &&  (info->get_freight_type()==goods_manager_t::passengers  ||  info->get_freight_type()==goods_manager_t::mail)  ) {
 		electrics_vec.append(img_data);
