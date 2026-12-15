@@ -164,13 +164,6 @@ const vector_tpl<const bridge_desc_t *>&  bridge_builder_t::get_available_bridge
 }
 
 
-inline bool ribi_check( ribi_t::ribi ribi, ribi_t::ribi check_ribi )
-{
-	// either check for single (if nothing given) otherwise ensure exact match
-	return check_ribi ? ribi == check_ribi : ribi_t::is_single( ribi );
-}
-
-
 // return true if bridge can be connected to monorail tile
 bool bridge_builder_t::is_monorail_junction(koord3d pos, player_t *player, const bridge_desc_t *desc, const char *&error_msg)
 {
@@ -231,11 +224,9 @@ const char* bridge_builder_t::check_start_tile(const player_t* player, const gru
 			return "Tile not empty.";
 		}
 	}
-	else {
-		if (gr->hat_wege()) {
-			// powerline brige not starting on a way
-			return "Tile not empty.";
-		}
+	else if (gr->hat_wege()) {
+		// powerline brige not starting on a way
+		return "Tile not empty.";
 	}
 
 	if (slope_t::type sl = gr->get_weg_hang()) {
