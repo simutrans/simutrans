@@ -171,141 +171,6 @@ inline bool ribi_check( ribi_t::ribi ribi, ribi_t::ribi check_ribi )
 }
 
 
-/**
- * if check_ribi==0, then any single tile is ok
- * @returns either (1) error_message (must  abort bridge here) (2) "" if it could end here or (3) NULL if it must end here
- */
-const char *check_tile( const grund_t *gr, const player_t *player, waytype_t wt, ribi_t::ribi check_ribi )
-{
-	static karte_ptr_t welt;
-	// not overbuilt transformers
-	if(  gr->find<senke_t>()!=NULL  ||  gr->find<pumpe_t>()!=NULL  ) {
-		return "A bridge must start on a way!";
-	}
-
-	if(  !slope_t::is_way(gr->get_weg_hang())  ) {
-		// it's not a straight slope
-		return "Bruecke muss an\neinfachem\nHang beginnen!\n";
-	}
-
-	if(  gr->is_halt()  ||  gr->get_depot()  ) {
-		// something in the way
-		return "Tile not empty.";
-	}
-
-	if(  wt != powerline_wt  &&  gr->get_leitung()  ) {
-		return "Tile not empty.";
-	}
-
-	// we can build a ramp when there is one (or with tram two) way in our direction and no stations/depot etc.
-	if(  weg_t *w = gr->get_weg_nr(0)  ) {
-
-		if(  w->get_removal_error(player) != NULL  ) {
-			// not our way
-			return "Das Feld gehoert\neinem anderen Spieler\n";
-		}
-
-		// now check for direction
-		ribi_t::ribi ribi = w->get_ribi_unmasked();
-		if(  weg_t *w2 = gr->get_weg_nr(1)  ) {
-			if(  w2->get_removal_error(player) != NULL ) {
-				// not our way
-				return "Das Feld gehoert\neinem anderen Spieler\n";
-			}
-			if(  !gr->get_crossing()  ) {
-				// If road and tram, we have to check both ribis.
-				ribi = gr->get_weg_nr(0)->get_ribi_unmasked() | gr->get_weg_nr(1)->get_ribi_unmasked();
-			}
-			else {
-				// else only the straight ones
-				ribi = gr->get_weg_ribi_unmasked(wt);
-			}
-			// same waytype, same direction, no stop or depot or any other stuff */
-			if(  gr->get_weg(wt)  &&  ribi_check(ribi, check_ribi)  ) {
-				// ok too
-				return NULL;
-			}
-			return "A bridge must start on a way!";
-		}
-
-		if(  w->get_waytype() != wt  ) {
-			// now check for perpendicular and crossing
-			if(  (ribi_t::doubles(ribi) ^ ribi_t::doubles(check_ribi) ) == ribi_t::all  &&  crossing_logic_t::get_crossing(wt, w->get_waytype(), 0, 0, welt->get_timeline_year_month()  )  ) {
-				return NULL;
-			}
-			return "A bridge must start on a way!";
-		}
-
-		// same waytype, check direction
-		if(  w->get_waytype() == wt   &&  ribi_check(ribi, check_ribi ) ) {
-			// ok too
-			return NULL;
-		}
-
-		// one or two non-matching ways where I cannot built a crossing
-		return "A bridge must start on a way!";
-	}
-	else if(  wt == powerline_wt  ) {
-		if(  leitung_t *lt = gr->get_leitung()  ) {
-			if(  lt->get_removal_error(player) == NULL  &&  ribi_check( lt->get_ribi(), check_ribi )  ) {
-				// matching powerline
-				return NULL;
-			}
-			return "A bridge must start on a way!";
-		}
-	}
-	// something here which we cannot remove => fail too
-	if(  obj_t *obj=gr->obj_bei(0)  ) {
-		if(  const char *err_msg = obj->get_removal_error(player)  ) {
-			return err_msg;
-		}
-	}
-	return ""; // could end here but need not end here
-}
-
-bool bridge_builder_t::is_blocked(koord3d pos, ribi_t::ribi check_ribi, const char *&error_msg)
-{
-	/* can't build directly above or below a way if height clearance == 2 */
-	// take slopes on grounds below into accout
-	const sint8 clearance = welt->get_settings().get_way_height_clearance()-1;
-	for(int dz = -clearance -2; dz <= clearance; dz++) {
-		grund_t *gr2 = NULL;
-		if (dz != 0 && (gr2 = welt->lookup(pos + koord3d(0,0,dz)))) {
-
-			const slope_t::type slope = gr2->get_weg_hang();
-			if (dz < -clearance) {
-				if (dz + slope_t::max_diff(slope) + gr2->get_weg_yoff() / TILE_HEIGHT_STEP < -clearance ) {
-					// too far below
-					continue;
-				}
-			}
-
-			if (dz + slope_t::max_diff(slope) == 0  &&  gr2->ist_karten_boden()  &&  ribi_type(gr2->get_grund_hang())==check_ribi) {
-				// potentially connect to this slope
-				continue;
-			}
-
-			weg_t *w = gr2->get_weg_nr(0);
-			if (w && w->get_max_speed() > 0) {
-				error_msg = "Bridge blocked by way below or above.";
-				return true;
-			}
-		}
-	}
-
-	// first check for elevated ground exactly in our height
-	if(  grund_t *gr2 = welt->lookup( pos )  ) {
-		if(  gr2->get_typ() != grund_t::boden  && gr2->get_typ() != grund_t::tunnelboden  ) {
-			// no through bridges
-			// monorail tiles will be checked in is_monorail_junction
-			error_msg = "Tile not empty.";
-			return true;
-		}
-	}
-
-	return false;
-}
-
 // return true if bridge can be connected to monorail tile
 bool bridge_builder_t::is_monorail_junction(koord3d pos, player_t *player, const bridge_desc_t *desc, const char *&error_msg)
 {
@@ -343,20 +208,33 @@ const char* bridge_builder_t::check_start_tile(const player_t* player, const gru
 		return err;
 	}
 
-	if (gr->get_typ() != grund_t::boden  &&  gr->get_typ() != grund_t::monorailboden) {
+	if (gr->get_typ() != grund_t::boden && gr->get_typ() != grund_t::monorailboden) {
 		return err;
 	}
 
 	// not overbuilt transformers bridges or tunnel
-	if (obj_t* obj=gr->obj_bei(0)) {
+	if (obj_t* obj = gr->obj_bei(0)) {
 		switch (obj->get_typ()) {
-			case obj_t::bruecke:
-			case obj_t::tunnel:
-			case obj_t::pumpe:
-			case obj_t::senke:
-				return err;
-			default:
-				break;
+		case obj_t::bruecke:
+		case obj_t::tunnel:
+		case obj_t::pumpe:
+		case obj_t::senke:
+			return err;
+		default:
+			break;
+		}
+	}
+
+	if (desc->get_waytype() != powerline_wt) {
+		if (gr->get_leitung()) {
+			// no normal way bridges starting on powerlines
+			return "Tile not empty.";
+		}
+	}
+	else {
+		if (gr->hat_wege()) {
+			// powerline brige not starting on a way
+			return "Tile not empty.";
 		}
 	}
 
