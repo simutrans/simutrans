@@ -80,15 +80,15 @@ void sve_cache_t::load_cache()
 
 	const char *text = NULL;
 
-	// ignore comment
-	file.rdwr_str(text);
-
 	// check version
 	file.rdwr_str(text);
 	if (strncmp("version 2", text, 9) != 0) {
 		// old version => rebuild cache
 		return;
 	}
+
+	// ignore comment
+	file.rdwr_str(text);
 
 	bool ok = true;
 	do {
@@ -122,9 +122,10 @@ void sve_cache_t::write_cache()
 		return;
 	}
 
-	const char *text = "Automatically generated file. Do not edit. An invalid file may crash the game. Deleting is allowed though.";
-	file.rdwr_str(text);
+	const char* text;
 	text = "version 2";
+	file.rdwr_str(text);
+	text = "Automatically generated file. Do not edit. An invalid file may crash the game. Deleting is allowed though.";
 	file.rdwr_str(text);
 	for(auto const& i : cached_info) {
 		// save only existing files

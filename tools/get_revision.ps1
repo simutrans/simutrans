@@ -1,7 +1,7 @@
 $revision = 0
 
 $env:LANG = "C"
-$end:LC_MESSAGES = "C"
+$env:LC_MESSAGES = "C"
 
 $answer = svnversion
 $has_svn = $?
