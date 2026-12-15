@@ -5816,7 +5816,7 @@ const char* karte_t::call_work_api(tool_t *tool, player_t *player, koord3d pos, 
 {
 	suspended = false;
 	const char *err = NULL;
-	bool network_safe_tool = tool->is_work_keeps_game_state() || tool->is_work_here_keeps_game_state(player, pos);
+	bool network_safe_tool = tool->is_work_keeps_game_state() || tool->is_work_here_keeps_game_state(player, pos) || tool->is_enforce_local_work();
 
 	// do the check for allowed (always done locally)
 	tool->flags |= tool_t::WFL_LOCAL;

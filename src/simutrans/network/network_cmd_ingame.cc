@@ -1270,6 +1270,12 @@ void nwc_tool_t::do_command(karte_t *welt)
 	if (tool == NULL) {
 		init_tool();
 	}
+
+	if (tool->is_enforce_local_work()) {
+		// do not execute work command since it relies on local pointer
+		return;
+	}
+
 	DBG_MESSAGE("nwc_tool_t::do_command", "steps %d tool_id %d %s", get_sync_step(), tool_id, init ? "init" : "work");
 
 	// commands are treated differently if they come from this client or not
