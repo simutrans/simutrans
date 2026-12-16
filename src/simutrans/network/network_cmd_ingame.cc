@@ -1215,6 +1215,12 @@ network_broadcast_world_command_t* nwc_tool_t::clone(karte_t *welt)
 				return NULL; // indicate failure
 			}
 		}
+		// tools run with a NULL player only for messages; clients always act as an existing player
+		// (range first: get_player() masks player_nr with 15)
+		if (  tool_id != (TOOL_ADD_MESSAGE | GENERAL_TOOL)  &&  (player_nr >= PLAYER_UNOWNED  ||  welt->get_player(player_nr) == NULL)  ) {
+			dbg->warning("nwc_tool_t::clone", "client %d sent tool_id=%s without a player", our_client_id, tool_t::id_to_string(tool_id));
+			return NULL;
+		}
 		// log that this client acted as this player
 		if ( player_nr < PLAYER_UNOWNED) {
 			nwc_chg_player_t::company_active_clients[player_nr].append_unique( connection_info_t(info) );

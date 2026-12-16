@@ -111,7 +111,7 @@
 
 #define CHECK_FUNDS() \
 	/* do not allow, if out of money */ \
-	if(  !welt->get_settings().is_freeplay()  &&  player->get_player_nr()!=1  &&  !player->has_money_or_assets() ) {\
+	if(  player  &&  !welt->get_settings().is_freeplay()  &&  player->get_player_nr()!=1  &&  !player->has_money_or_assets() ) {\
 		return "Out of funds";\
 	}\
 
@@ -1508,7 +1508,7 @@ const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos,
 			// check funds
 			settings_t const& s = welt->get_settings();
 			sint64 const cost = new_slope == RESTORE_SLOPE ? s.cst_alter_land : s.cst_set_slope;
-			if(  !player->can_afford(cost)  ) {
+			if(  player  &&  !player->can_afford(cost)  ) {
 				return NOTICE_INSUFFICIENT_FUNDS;
 			}
 
@@ -1862,7 +1862,7 @@ const char *tool_add_city_t::work( player_t *player, koord3d pos )
 {
 	// check funds
 	const sint64 cost = welt->get_settings().cst_found_city;
-	if(  !player->can_afford(cost)  ) {
+	if(  player  &&  !player->can_afford(cost)  ) {
 		return NOTICE_INSUFFICIENT_FUNDS;
 	}
 
@@ -2404,7 +2404,7 @@ const char *tool_plant_tree_t::work( player_t *player, koord3d pos )
 
 		// check funds
 		sint64 const cost = welt->get_settings().cst_remove_tree;
-		if(  !player->can_afford(cost)  ) {
+		if(  player  &&  !player->can_afford(cost)  ) {
 			return NOTICE_INSUFFICIENT_FUNDS;
 		}
 
@@ -2498,7 +2498,7 @@ const char *tool_plant_groundobj_t::work( player_t *player, koord3d pos )
 
 		// check funds
 		sint64 const cost = -desc->get_price();
-		if(  !player->can_afford(cost)  ) {
+		if(  player  &&  !player->can_afford(cost)  ) {
 			return NOTICE_INSUFFICIENT_FUNDS;
 		}
 		if(desc  &&  groundobj_t::plant_groundobj_on_coordinate( k, desc, check_climates ) ) {
@@ -3542,6 +3542,10 @@ uint8 tool_build_tunnel_t::get_modifier_hints(tool_hint_t *hints, uint8 mod_flag
 
 bool tool_build_tunnel_t::init( player_t *player )
 {
+	if (!player) {
+		// no unowned tunnels
+		return false;
+	}
 	two_click_tool_t::init( player );
 	// now get current desc
 	const tunnel_desc_t *desc = tunnel_builder_t::get_desc(default_param);
@@ -3682,6 +3686,7 @@ const char *tool_build_tunnel_t::do_work( player_t *player, const koord3d &start
 						// no end found
 						return err ? err : "Tunnel must start on single way!";
 					}
+					// we don't allow unowned tunnel, so player must be valid!
 					if(  !player->can_afford((-(sint64)desc->get_price())*koord_distance(start,end))  ) {
 						return NOTICE_INSUFFICIENT_FUNDS;
 					}
@@ -6849,6 +6854,11 @@ const char *tool_headquarter_t::work( player_t *player, koord3d pos )
 	bool ok=false;
 	bool built = false;
 DBG_MESSAGE("tool_headquarter()", "building headquarters at (%d,%d)", pos.x, pos.y);
+
+	if (!player) {
+		// headquarter belongs to a player
+		return "";
+	}
 
 	const building_desc_t* desc = next_level(player);
 	if(desc==NULL) {
