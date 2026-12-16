@@ -184,6 +184,29 @@ function test_powerline_build_powerbridge_above_powerline()
 }
 
 
+function test_powerline_build_bridge_on_powerline()
+{
+	local pl = player_x(0)
+	local rail_bridge = bridge_desc_x.get_available_bridges(wt_rail)[0]
+	local power_bridge = bridge_desc_x.get_available_bridges(wt_power)[0]
+	local powerline = way_desc_x.get_available_ways(wt_power, st_flat)[0]
+
+	// a ramp would cut the line running on under the bridge
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), powerline, true), null)
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), rail_bridge), "")
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), power_bridge), "")
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), "" + wt_power), null)
+
+	// a power bridge continues a line leading away from it
+	ASSERT_EQUAL(command_x.build_way(pl, coord3d(3, 1, 0), coord3d(3, 2, 0), powerline, true), null)
+	ASSERT_EQUAL(command_x.build_bridge(pl, coord3d(3, 2, 0), coord3d(3, 4, 0), power_bridge), null)
+	ASSERT_TRUE(powerline_x(3, 1, 0).is_connected(powerline_x(3, 4, 0)))
+
+	ASSERT_EQUAL(command_x(tool_remove_way).work(pl, coord3d(3, 1, 0), coord3d(3, 4, 0), "" + wt_power), null)
+	RESET_ALL_PLAYER_FUNDS()
+}
+
+
 function test_powerline_build_transformer()
 {
 	local pl = player_x(0)

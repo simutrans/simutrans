@@ -156,6 +156,7 @@ all_tests <- [
 	test_powerline_connect,
 	test_powerline_build_below_powerbridge,
 	test_powerline_build_powerbridge_above_powerline,
+	test_powerline_build_bridge_on_powerline,
 	test_powerline_build_transformer,
 	test_powerline_build_over_transformer,
 	test_powerline_build_transformer_multiple,

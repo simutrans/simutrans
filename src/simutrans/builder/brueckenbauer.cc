@@ -265,7 +265,9 @@ const char* bridge_builder_t::check_start_tile(const player_t* player, const gru
 
 		if (leitung_t* lt = gr->get_leitung()) {
 			ribi_t::ribi ribi = lt->get_ribi();
-			if (ribi_t::is_single(ribi)) {
+			// The line must lead away from the bridge: the ramp would cut a line
+			// running on under the bridge off from it, yet both stay in one net.
+			if (bridge_ribi ? ribi == bridge_ribi : ribi_t::is_single(ribi)) {
 				// matching powerline
 				return NULL;
 			}
