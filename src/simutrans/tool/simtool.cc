@@ -1222,7 +1222,12 @@ void tool_setslope_t::rdwr_custom_data(memory_rw_t *packet)
 
 const char *tool_setslope_t::tool_set_slope_work( player_t *player, koord3d pos, int new_slope, bool old_slope_compatibility, bool just_check )
 {
-	if(  !ground_desc_t::double_grounds  &&  !old_slope_compatibility  ) {
+	if(  (new_slope < 0  ||  new_slope > slope_t::max_number)  &&  new_slope != ALL_UP_SLOPE  &&  new_slope != ALL_DOWN_SLOPE  &&  new_slope != RESTORE_SLOPE  ) {
+		dbg->warning("tool_setslope_t","%i is illegal slope!",new_slope);
+		return ""; // invalid parameter
+	}
+
+	if(  !ground_desc_t::double_grounds  &&  !old_slope_compatibility  &&  new_slope <= slope_t::max_number  ) {
 		// do not build double slopes if no graphics are available
 		if (slope_t::max_diff(new_slope) > 1) {
 			return ""; // invalid parameter
@@ -1771,6 +1776,9 @@ const char *tool_transformer_t::work( player_t *player, koord3d pos )
 	koord k(pos.get_2d());
 
 	grund_t *gr = welt->lookup_kartenboden(k);
+	if(  gr == NULL  ) {
+		return "";
+	}
 	if(  !welt->get_settings().get_allow_underground_transformers()  &&  pos.z!=gr->get_hoehe()  ) {
 		// no underground transformers allowed
 		return "Cannot built this station/building\nin underground mode here.";
@@ -2489,6 +2497,9 @@ const char *tool_plant_groundobj_t::work( player_t *player, koord3d pos )
 		else {
 			check_climates = default_param[0]=='0';
 			desc = groundobj_t::find_groundobj(default_param+3);
+			if (desc == NULL) {
+				return "";
+			}
 		}
 
 		// disable placing groundobj on slopes unless they have extra phases (=moving or for slopes)
@@ -6349,6 +6360,20 @@ const char *tool_build_depot_t::work( player_t *player, koord3d pos )
 
 
 
+/* The house and factory tools take "<climates><layout><rest>",
+ * where the layout letter is '#' (random) or '0' plus the layout
+ * (houses also 'A'), and the tools read [1] and from +2 on.
+ * A layout letter below '0' would give a negative layout. */
+static bool is_building_param_valid(const char *param)
+{
+	if (  strempty(param)  ||  (strlen(param) >= 3  &&  (param[1] == '#'  ||  param[1] >= '0'))  ) {
+		return true;
+	}
+	dbg->warning("is_building_param_valid", "Illegal building parameter %s", param);
+	return false;
+}
+
+
 /**
  * builds (random) tourist attraction and maybe adds it to the next city
  * the parameter string is a follow:
@@ -6359,7 +6384,7 @@ const char *tool_build_depot_t::work( player_t *player, koord3d pos )
  */
 bool tool_build_house_t::init( player_t * )
 {
-	if (!strempty(default_param) && strlen(default_param) < 3) {
+	if (!is_building_param_valid(default_param)) {
 		return false;
 	}
 
@@ -6458,6 +6483,10 @@ const char *tool_build_house_t::work( player_t *player, koord3d pos )
 // show industry size in cursor (in known)
 bool tool_build_land_chain_t::init( player_t * )
 {
+	if (!is_building_param_valid(default_param)) {
+		return false;
+	}
+
 	if (can_use_gui() && !strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
@@ -6527,7 +6556,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		// at sea
 		hat_platz = welt->is_water( pos.get_2d(), fab->get_building()->get_size(rotation) );
 
-		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (default_param==NULL  ||  default_param[1]=='#')) {
+		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (strempty(default_param)  ||  default_param[1]=='#')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % fab->get_building()->get_all_layouts();
 			hat_platz = welt->is_water( pos.get_2d(), fab->get_building()->get_size(rotation) );
@@ -6537,7 +6566,7 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 		// and on solid ground
 		hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl );
 
-		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (default_param==NULL  ||  default_param[1]=='#')) {
+		if(!hat_platz  &&  size.y!=size.x  &&  fab->get_building()->get_all_layouts()>1  &&  (strempty(default_param)  ||  default_param[1]=='#')) {
 			// try other rotation too ...
 			rotation = (rotation+1) % fab->get_building()->get_all_layouts();
 			hat_platz = welt->square_is_free( pos.get_2d(), fab->get_building()->get_x(rotation), fab->get_building()->get_y(rotation), NULL, cl );
@@ -6576,6 +6605,10 @@ const char *tool_build_land_chain_t::work( player_t *player, koord3d pos )
 // show industry size in cursor (in known)
 bool tool_city_chain_t::init( player_t * )
 {
+	if (!is_building_param_valid(default_param)) {
+		return false;
+	}
+
 	if (can_use_gui() && !strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
@@ -6653,6 +6686,10 @@ const char *tool_city_chain_t::work( player_t *player, koord3d pos )
 // show industry size in cursor (must be known!)
 bool tool_build_factory_t::init( player_t * )
 {
+	if (!is_building_param_valid(default_param)) {
+		return false;
+	}
+
 	if (can_use_gui() && !strempty(default_param)) {
 		const char *c = default_param+2;
 		while(*c  &&  *c++!=',') { /* do nothing */ }
@@ -6717,14 +6754,14 @@ const char *tool_build_factory_t::work( player_t *player, koord3d pos )
 		return "";
 	}
 
-	int rotation = (default_param  &&  default_param[1]!='#') ? (default_param[1]-'0') % fab->get_building()->get_all_layouts() : simrand(fab->get_building()->get_all_layouts());
+	int rotation = (!strempty(default_param)  &&  default_param[1]!='#') ? (default_param[1]-'0') % fab->get_building()->get_all_layouts() : simrand(fab->get_building()->get_all_layouts());
 
 	// process ignore climates switch
 	climate_bits cl = (default_param  &&  default_param[0]=='1') ? ALL_CLIMATES : fab->get_building()->get_allowed_climate_bits();
 
 	bool hat_platz = this->can_build_factory_here(fab, pos.get_2d(), rotation, cl);
 
-	if (!hat_platz && fab->get_building()->get_all_layouts()>1  &&  (default_param==NULL  ||  default_param[1]=='#')) {
+	if (!hat_platz && fab->get_building()->get_all_layouts()>1  &&  (strempty(default_param)  ||  default_param[1]=='#')) {
 		// try other rotation
 		rotation = (rotation +1) % fab->get_building()->get_all_layouts();
 		hat_platz = this->can_build_factory_here(fab, pos.get_2d(), rotation, cl);
@@ -8448,7 +8485,7 @@ bool tool_change_line_t::init( player_t *player )
 		p++;
 	}
 
-	char tool=*p++;
+	char tool=*p;
 	while(  *p  &&  *p++!=','  ) {
 	}
 	if(  *p==0  ) {
