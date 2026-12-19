@@ -2039,6 +2039,10 @@ static image_id simgraph16_register_image(const image_t *image_in)
 				if(  s>=0x8000  &&  s<0x8010  ) {
 					image->recode_flags |= FLAG_HAS_PLAYER_COLOR;
 				}
+				else if (s >= 0x8020  &&  (s - 0x8020 < 16 * 31)  ) {
+					// Transparent player color
+					image->recode_flags |= FLAG_HAS_PLAYER_COLOR;
+				}
 			}
 			runlen = *src++;
 		} while(  runlen!=0  ); // end of row: runlen == 0
