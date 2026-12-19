@@ -15,7 +15,10 @@
 
 bool connection_info_t::operator==(const connection_info_t& other) const
 {
-	return (address.get_ip() == other.address.get_ip())  &&  ( strcmp(nickname.c_str(), other.nickname.c_str())==0 );
+	// nickname is NULL until the client sends one
+	const char *nick = nickname.c_str() ? nickname.c_str() : "";
+	const char *other_nick = other.nickname.c_str() ? other.nickname.c_str() : "";
+	return (address.get_ip() == other.address.get_ip())  &&  ( strcmp(nick, other_nick)==0 );
 }
 
 
