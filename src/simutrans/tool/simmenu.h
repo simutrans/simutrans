@@ -347,9 +347,10 @@ public:
 	virtual bool is_work_keeps_game_state() const { return false; }
 	virtual bool is_work_here_keeps_game_state(player_t *, koord3d) { return false; }
 
-	// these commands cannot be recieved fromt he network!
+	// these commands cannot be recieved from/sent to the network!
+	// like interactive defining schedule stops, save, load, quit
+	// They are no scenario checked either
 	virtual bool is_enforce_local_work() { return false; }
-
 
 	// will draw a dark frame, if selected
 	virtual void draw_after(scr_coord pos, bool dirty) const;
