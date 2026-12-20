@@ -269,6 +269,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\simutrans\display\imagemanager16.cc" />
     <ClCompile Include="src\simutrans\display\simgraph16.cc" />
     <ClCompile Include="src\simutrans\music\w32_midi.cc" Condition="'$(SimutransSdl3Mixer)'!='true'" />
     <ClCompile Include="src\simutrans\music\sdl3_music.cc" Condition="'$(SimutransSdl3Mixer)'=='true'" />

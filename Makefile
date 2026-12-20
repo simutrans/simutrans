@@ -52,6 +52,7 @@ ifeq ($(BACKEND),posix)
   COLOUR_DEPTH := 0
 else
   COLOUR_DEPTH := 16
+  SOURCES += src/simutrans/display/imagemanager16.cc
 endif
 
 # since threads are needed to be linked dynamically on most systems
@@ -273,6 +274,7 @@ ifdef PROFILE
 endif
 
 ifdef WITH_REVISION
+  $(shell rm -f src/simutrans/revision.h)
   ifeq ($(shell expr $(WITH_REVISION) \>= 1), 1)
     ifeq ($(shell expr $(WITH_REVISION) \>= 2), 1)
       REV := $(WITH_REVISION)
