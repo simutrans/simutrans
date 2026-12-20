@@ -354,11 +354,11 @@ void tool_selector_t::draw(scr_coord pos, scr_size sz)
 		// if there's no image we simply skip, button will be transparent showing toolbar background
 		if(  icon_img != IMG_EMPTY  ) {
 			bool tool_dirty = dirty  ||  (tools[i].tool->is_selected() ^ tools[i].selected);
-			gfx->draw_color_img(icon_img, draw_pos.x, draw_pos.y, player->get_player_nr(), false, tool_dirty CLIP_NUM_DEFAULT);
+			gfx->draw_base_img(icon_img, draw_pos.x, draw_pos.y, player->get_player_nr(), false, tool_dirty CLIP_NUM_DEFAULT);
 			tools[i].tool->draw_after( draw_pos, tool_dirty);
 			if (!tools[i].tool->enabled) {
 				// grey out disbaled entries
-				gfx->draw_img_blend(icon_img, draw_pos.x, draw_pos.y, TRANSPARENT75_FLAG | OUTLINE_FLAG | gfx->palette_lookup(COL_WHITE), false, tool_dirty);
+				gfx->draw_base_img_blend(icon_img, draw_pos.x, draw_pos.y, player->get_player_nr(), TRANSPARENT75_FLAG | OUTLINE_FLAG | gfx->palette_lookup(COL_WHITE), false, tool_dirty CLIP_NUM_DEFAULT);
 			}
 			// store whether tool was selected
 			tools[i].selected = tools[i].tool->is_selected();
