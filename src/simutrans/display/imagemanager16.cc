@@ -3,6 +3,8 @@
  * (see LICENSE.txt)
  */
 
+#include <cmath>
+
 #include "../simtypes.h"
 #include "../simdebug.h"
 
@@ -523,7 +525,7 @@ static void rezoom_img(const image_id n, const uint8 zoom_factor)
 #endif
 		// we may need night conversion afterwards
 		img.player_flags = 0xFFFF; // recode all player colors
-		if (img.recode_flags & FLAG_ZOOMABLE == 0) {
+		if ((img.recode_flags & FLAG_ZOOMABLE) == 0) {
 			img.base_player_flags = 0xFFFF; // recode all base player colors
 		}
 
