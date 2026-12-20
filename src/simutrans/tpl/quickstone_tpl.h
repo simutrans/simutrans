@@ -77,14 +77,14 @@ private:
 			dbg->fatal("quickstone<T>::find_next()","no free index found (size=%i)",size);
 			return 0; //dummy for compiler
 		}
-		else if (size >= 32768  ||  newsize >= 32768) {
+		else if (size >= 32768  ||  newsize >= 32767) {
 			// max out on handles, don't overflow uint16
 			newsize = 65535;
 		}
 		else if(newsize) {
 			// increase size to larger than newsize
 			uint16 current_size = size;
-			while (newsize > current_size) {
+			while (newsize >= current_size  &&  current_size<32767) {
 				current_size *= 2;
 			}
 			newsize = current_size;

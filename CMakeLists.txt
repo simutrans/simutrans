@@ -211,7 +211,7 @@ if (SIMUTRANS_MULTI_THREAD)
 endif (SIMUTRANS_MULTI_THREAD)
 
 if (SIMUTRANS_BACKEND STREQUAL "sdl2")
-	target_sources(simutrans PRIVATE src/simutrans/display/simgraph16.cc src/simutrans/sys/simsys_s2.cc src/simutrans/sound/sdl2_sound.cc)
+	target_sources(simutrans PRIVATE src/simutrans/display/simgraph16.cc src/simutrans/display/imagemanager16.cc src/simutrans/sys/simsys_s2.cc src/simutrans/sound/sdl2_sound.cc)
 	target_include_directories(simutrans PRIVATE ${SDL2_INCLUDE_DIRS})
 	if (MINGW)
 		target_link_libraries(simutrans PRIVATE ${SDL2_STATIC_LIBRARIES})
@@ -246,7 +246,7 @@ elseif (SIMUTRANS_BACKEND STREQUAL "sdl3")
 	# sdl2 backend uses. Music is not an SDL concern for either backend: it
 	# comes from the same per-platform routines, selected further down, unless
 	# SIMUTRANS_USE_SDL3_MIXER is set.
-	target_sources(simutrans PRIVATE src/simutrans/display/simgraph16.cc src/simutrans/sys/simsys_s3.cc
+	target_sources(simutrans PRIVATE src/simutrans/display/simgraph16.cc src/simutrans/display/imagemanager16.cc src/simutrans/sys/simsys_s3.cc
 		src/simutrans/sound/sdl3_sound.cc)
 	target_include_directories(simutrans PRIVATE ${SDL3_INCLUDE_DIRS})
 	if (MINGW)
@@ -309,7 +309,7 @@ elseif (SIMUTRANS_BACKEND STREQUAL "sdl3")
 	endif ()
 
 elseif (SIMUTRANS_BACKEND STREQUAL "gdi")
-	target_sources(simutrans PRIVATE src/simutrans/display/simgraph16.cc src/simutrans/sys/simsys_w.cc ${BACKUP_SOUND} )
+	target_sources(simutrans PRIVATE src/simutrans/display/simgraph16.cc src/simutrans/display/imagemanager16.cc src/simutrans/sys/simsys_w.cc ${BACKUP_SOUND} )
 	target_link_libraries(simutrans PRIVATE imm32 xaudio2_8)
 	target_compile_definitions(simutrans PRIVATE COLOUR_DEPTH=16)
 
