@@ -1695,84 +1695,78 @@ static void simgraph16_draw_img_aligned( const image_id n, scr_rect area, int al
 	}
 }
 
-
-/**
- * Draw image with vertical clipping (quickly) and horizontal (slowly)
- */
-static void simgraph16_draw_img_aux(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
+static void simgraph16_draw_img_aux(img_t* image, scr_coord_val xp, scr_coord_val yp, const bool dirty  CLIP_NUM_DEF)
 {
-    if(  img_t *image = imagemanager_t::get_image(n,player_nr)  ) {
-		PIXVAL* sp = image->data;
+	PIXVAL* sp = image->data;
 
-		// now, since zooming may have change this image
-		yp += image->y;
-		scr_coord_val h = image->h; // may change due to vertical clipping
+	// now, since zooming may have change this image
+	yp += image->y;
+	scr_coord_val h = image->h; // may change due to vertical clipping
 
-		// in the next line the vertical clipping will be handled
-		// by that way the drawing routines must only take into account the horizontal clipping
-		// this should be much faster in most cases
+	// in the next line the vertical clipping will be handled
+	// by that way the drawing routines must only take into account the horizontal clipping
+	// this should be much faster in most cases
 
-		// must the height be reduced?
-		scr_coord_val reduce_h = yp + h - CR.clip_rect.yy;
-		if(  reduce_h > 0  ) {
-			h -= reduce_h;
-		}
-		// still something to draw
-		if(  h <= 0  ) {
+	// must the height be reduced?
+	scr_coord_val reduce_h = yp + h - CR.clip_rect.yy;
+	if(  reduce_h > 0  ) {
+		h -= reduce_h;
+	}
+	// still something to draw
+	if(  h <= 0  ) {
+		return;
+	}
+
+	// vertically lines to skip (only bottom is visible
+	scr_coord_val skip_lines = CR.clip_rect.y - (int)yp;
+	if(  skip_lines > 0  ) {
+		if(  skip_lines >= h  ) {
+			// not visible at all
 			return;
 		}
-
-		// vertically lines to skip (only bottom is visible
-		scr_coord_val skip_lines = CR.clip_rect.y - (int)yp;
-		if(  skip_lines > 0  ) {
-			if(  skip_lines >= h  ) {
-				// not visible at all
-				return;
-			}
-			h -= skip_lines;
-			yp += skip_lines;
-			// now skip them
-			while (skip_lines--) {
-				do {
-					// clear run + colored run + next clear run
-					sp++;
-					sp += (*sp) & (~TRANSPARENT_RUN);
-					sp ++;
-				} while (*sp);
+		h -= skip_lines;
+		yp += skip_lines;
+		// now skip them
+		while (skip_lines--) {
+			do {
+				// clear run + colored run + next clear run
 				sp++;
-			}
-			// now sp is the new start of an image with height h
+				sp += (*sp) & (~TRANSPARENT_RUN);
+				sp ++;
+			} while (*sp);
+			sp++;
 		}
+		// now sp is the new start of an image with height h
+	}
 
-		// new block for new variables
-		{
-			// needed now ...
-			const scr_coord_val w = image->w;
-			xp += image->x;
+	// new block for new variables
+	{
+		// needed now ...
+		const scr_coord_val w = image->w;
+		xp += image->x;
 
-			// clipping at poly lines?
-			if(  CR.number_of_clips > 0  ) {
-					display_img_pc<plain>( h, xp, yp, sp  CLIP_NUM_PAR );
-					// since height may be reduced, start marking here
-					if(  dirty  ) {
-						simgraph16_mark_rect_dirty_clip( xp, yp, xp + w - 1, yp + h - 1  CLIP_NUM_PAR );
-					}
-			}
-			else {
-				// use horizontal clipping or skip it?
-				if(  xp >= CR.clip_rect.x  &&  xp + w <= CR.clip_rect.xx  ) {
-					// marking change?
-					if(  dirty  ) {
-						mark_rect_dirty_nc( xp, yp, xp + w - 1, yp + h - 1 );
-					}
-					display_img_nc( h, xp, yp, sp );
+		// clipping at poly lines?
+		if(  CR.number_of_clips > 0  ) {
+				display_img_pc<plain>( h, xp, yp, sp  CLIP_NUM_PAR );
+				// since height may be reduced, start marking here
+				if(  dirty  ) {
+					simgraph16_mark_rect_dirty_clip( xp, yp, xp + w - 1, yp + h - 1  CLIP_NUM_PAR );
 				}
-				else if(  xp < CR.clip_rect.xx  &&  xp + w > CR.clip_rect.x  ) {
-					display_img_wc( h, xp, yp, sp  CLIP_NUM_PAR);
-					// since height may be reduced, start marking here
-					if(  dirty  ) {
-						simgraph16_mark_rect_dirty_clip( xp, yp, xp + w - 1, yp + h - 1  CLIP_NUM_PAR );
-					}
+		}
+		else {
+			// use horizontal clipping or skip it?
+			if(  xp >= CR.clip_rect.x  &&  xp + w <= CR.clip_rect.xx  ) {
+				// marking change?
+				if(  dirty  ) {
+					mark_rect_dirty_nc( xp, yp, xp + w - 1, yp + h - 1 );
+				}
+				display_img_nc( h, xp, yp, sp );
+			}
+			else if(  xp < CR.clip_rect.xx  &&  xp + w > CR.clip_rect.x  ) {
+				display_img_wc( h, xp, yp, sp  CLIP_NUM_PAR);
+				// since height may be reduced, start marking here
+				if(  dirty  ) {
+					simgraph16_mark_rect_dirty_clip( xp, yp, xp + w - 1, yp + h - 1  CLIP_NUM_PAR );
 				}
 			}
 		}
@@ -1780,13 +1774,23 @@ static void simgraph16_draw_img_aux(const image_id n, scr_coord_val xp, scr_coor
 }
 
 
+/**
+ * Draw image with vertical clipping (quickly) and horizontal (slowly)
+ */
+static void simgraph16_draw_img_aux(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
+{
+	if (img_t* image = imagemanager_t::get_image(n, player_nr)) {
+		simgraph16_draw_img_aux(image, xp, yp, dirty CLIP_NUM_PAR);
+	}
+}
+
 // local helper function for tiles buttons
 static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_rect row, FLAGGED_PIXVAL)
 {
 	img_t* img1 = imagemanager_t::get_image_size(i1);
 	if(  img1  ) {
 		scr_coord_val w = img1->w;
-		simgraph16_draw_base_img( i1, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+		simgraph16_draw_img_aux( i1, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
 		row.x += w;
 		row.w -= w;
 	}
@@ -2019,64 +2023,14 @@ static void display_color_img_wc_daytime(const STORED_PIXVAL* sp, scr_coord_val 
 
 /**
  * Draw Image, replaced player color
- * Alway fixed zoom images for gui
+ * Alway zoomed images, always daynight
  */
 void simgraph16_draw_color_img(const image_id n, scr_coord_val xp, scr_coord_val yp, sint8 player_nr, const bool daynight, const bool dirty  CLIP_NUM_DEF)
 {
     if(  img_t *image = imagemanager_t::get_image(n,player_nr)) {
-		if(  daynight  ||  night_shift == 0  ) {
-			simgraph16_draw_img_aux( n, xp, yp, player_nr, true, dirty  CLIP_NUM_PAR);
-			return;
-		}
-		else {
-			// should never ever end here
-			image = imagemanager_t::get_base_image(n);
-			// do player colour substitution but not daynight - can't use cached images. Do NOT call multithreaded.
-			// now test if visible and clipping needed
-			const scr_coord_val x = image->x + xp;
-			      scr_coord_val y = image->y + yp;
-			const scr_coord_val w = image->w;
-			      scr_coord_val h = image->h;
-			if(  h <= 0  ||  x >= CR.clip_rect.xx  ||  y >= CR.clip_rect.yy  ||  x + w <= CR.clip_rect.x  ||  y + h <= CR.clip_rect.y  ) {
-				// not visible => we are done
-				// happens quite often ...
-				return;
-			}
-
-			if(  dirty  ) {
-				simgraph16_mark_rect_dirty_wc( x, y, x + w - 1, y + h - 1 );
-			}
-
-			activate_player_color( player_nr, daynight );
-
-			// color replacement needs the original data => sp points to non-cached data
-			const STORED_PIXVAL *sp = image->data;
-
-			// clip top/bottom
-			scr_coord_val yoff = clip_wh( &y, &h, CR.clip_rect.y, CR.clip_rect.yy );
-			if(  h > 0  ) { // clipping may have reduced it
-				// clip top
-				while(  yoff  ) {
-					yoff--;
-					do {
-						// clear run + colored run + next clear run
-						++sp;
-						sp += (*sp) & (~TRANSPARENT_RUN);
-						sp++;
-					} while (*sp);
-					sp++;
-				}
-
-				// clipping at poly lines?
-				if(  CR.number_of_clips > 0  ) {
-					daynight ? display_img_pc<colored>(h, x, y, sp  CLIP_NUM_PAR) : display_img_pc<daytime>(h, x, y, sp  CLIP_NUM_PAR);
-				}
-				else {
-					daynight ? display_color_img_wc(sp, x, y, h  CLIP_NUM_PAR) : display_color_img_wc_daytime(sp, x, y, h  CLIP_NUM_PAR);
-				}
-			}
-		}
-	} // number ok
+		assert(daynight || night_shift == 0);
+		simgraph16_draw_img_aux( image, xp, yp, dirty CLIP_NUM_PAR);
+	}
 }
 
 
@@ -2087,7 +2041,7 @@ static void simgraph16_draw_base_img(const image_id n, scr_coord_val xp, scr_coo
 {
 	if(  g_simgraph16.tile_raster_width == g_simgraph16.base_tile_raster_width  &&  night_shift == 0) {
 		// same size => use standard routine
-		simgraph16_draw_color_img( n, xp, yp, player_nr, true, dirty  CLIP_NUM_PAR);
+		simgraph16_draw_color_img( n, xp, yp, player_nr, true, dirty CLIP_NUM_PAR);
 	}
 	else if(img_t* image = imagemanager_t::get_base_image(n)) {
 		// now test if visible and clipping needed
