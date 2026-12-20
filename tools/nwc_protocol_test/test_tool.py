@@ -12,6 +12,11 @@ import struct
 import unittest
 
 from . import wire
+from .test_auth_player import build as build_auth
+
+
+# src/simutrans/tool/simmenu.h
+TOOL_RENAME = 31 | 0x2000  # | SIMPLE_TOOL
 
 
 # nwc_tool_t wire layout (NETWORK_VERSION=1), built per
@@ -65,3 +70,15 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
         """Negative control: our_client_id=0 is the legitimate "no
         client" sentinel many clients send before NWC_READY."""
         wire.assert_heartbeat(self.srv, build(our_client_id=0))
+
+    def test_handle_id_past_table_does_not_crash(self):
+        """Convoy 1024 is one past the 1024 entries of a fresh world's
+        handle tables.  Player 0 has no password on the starter map."""
+        wire.assert_survives_run(self.srv, build_auth(player_nr=0), build(
+            our_client_id=0,
+            exec_flag=False,
+            map_counter=wire.map_counter(self.srv),
+            tool_id=TOOL_RENAME,
+            player_nr=0,
+            default_param=b"c1024,x",
+        ))

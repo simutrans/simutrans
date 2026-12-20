@@ -288,6 +288,48 @@ def assert_heartbeat(srv: "Server", pkt: bytes,
         )
 
 
+def map_counter(srv: "Server") -> int:
+    """map_counter from the NWC_STEP the server sends every connection.
+    A world command with any other value is dropped unexecuted."""
+    with socket.create_connection(("127.0.0.1", srv.port),
+                                  timeout=2.0) as s:
+        for pkt_id, body in read_packets(s, timeout=3.0):
+            if pkt_id == NWC_STEP:
+                return struct.unpack_from("<III", body)[2]
+    raise AssertionError("no NWC_STEP to read map_counter from")
+
+
+def assert_survives_run(srv: "Server", *pkts: bytes,
+                        timeout: float = 10.0) -> None:
+    """Send `pkts` on one connection, the last a world command with the
+    current map_counter and exec unset, so the server runs it.  Its echo
+    names the sync step it runs at; require a heartbeat past that step."""
+    sent_id = unpack_header(pkts[-1])[2]
+    with socket.create_connection(("127.0.0.1", srv.port),
+                                  timeout=2.0) as s:
+        s.sendall(b"".join(pkts))
+        run_at = None
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            head = recv_exact(s, HEADER_SIZE, timeout=2.0)
+            if len(head) < HEADER_SIZE:
+                break
+            size, _, pkt_id = unpack_header(head)
+            body = recv_exact(s, size - HEADER_SIZE, timeout=2.0)
+            if pkt_id not in (sent_id, NWC_STEP):
+                continue
+            # network_world_command_t: our_client_id, sync_step, ...
+            sync_step = struct.unpack_from("<II", body)[1]
+            if pkt_id == sent_id:
+                run_at = sync_step
+            elif run_at is not None and sync_step > run_at:
+                return
+    raise AssertionError(
+        f"no heartbeat past the command's sync step (run_at={run_at}); "
+        f"stderr tail:\n{srv.read_stderr_tail()}"
+    )
+
+
 class ServerTestCase:
     """Mixin: fresh `Server` per test method on `self.srv`.  Per-test
     isolation is deliberate — a packet that crashes the server must

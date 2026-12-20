@@ -247,8 +247,8 @@ public:
 			entry = 0;
 			return;
 		}
-		while (e > size) {
-			enlarge(0);
+		while (e >= size) {
+			enlarge(e);
 		}
 		entry=e;
 	}
