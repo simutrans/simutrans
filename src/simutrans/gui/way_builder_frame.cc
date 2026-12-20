@@ -113,7 +113,7 @@ void gui_image_combobox_t::draw(scr_coord offset)
 
 	// to be fixed: streching
 //	gfx->fit_img_to_width(back_img, env_t::iconsize.w);
-//	gfx->draw_color_img(back_img, draw_pos.x, draw_pos.y, welt->get_active_player_nr(), false, true CLIP_NUM_DEFAULT);
+//	gfx->draw_base_img(back_img, draw_pos.x, draw_pos.y, welt->get_active_player_nr(), false, true CLIP_NUM_DEFAULT);
 }
 
 void gui_image_combobox_t::set_size(scr_size size)

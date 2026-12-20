@@ -1691,7 +1691,7 @@ static void simgraph16_draw_img_aligned( const image_id n, scr_rect area, int al
 			y = area.get_bottom() - image->y - image->h;
 		}
 
-		simgraph16_draw_color_img( n, x, y, 0, false, dirty  CLIP_NUM_DEFAULT);
+		simgraph16_draw_base_img( n, x, y, 0, false, dirty  CLIP_NUM_DEFAULT);
 	}
 }
 
@@ -1701,7 +1701,7 @@ static void simgraph16_draw_img_aligned( const image_id n, scr_rect area, int al
  */
 static void simgraph16_draw_img_aux(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
-    if(  img_t *image = imagemanager_t::get_image(n,player_nr,true)  ) {
+    if(  img_t *image = imagemanager_t::get_image(n,player_nr)  ) {
 		PIXVAL* sp = image->data;
 
 		// now, since zooming may have change this image
@@ -1786,7 +1786,7 @@ static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_
 	img_t* img1 = imagemanager_t::get_image_size(i1);
 	if(  img1  ) {
 		scr_coord_val w = img1->w;
-		simgraph16_draw_color_img( i1, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+		simgraph16_draw_base_img( i1, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
 		row.x += w;
 		row.w -= w;
 	}
@@ -1794,7 +1794,7 @@ static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_
 	img_t* img3 = imagemanager_t::get_image_size(i3);
 	if(  img3  ) {
 		scr_coord_val w = img3->w;
-		simgraph16_draw_color_img( i3, row.get_right()-w, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+		simgraph16_draw_base_img( i3, row.get_right()-w, row.y, 0, false, true  CLIP_NUM_DEFAULT);
 		row.w -= w;
 	}
 	// middle
@@ -1803,7 +1803,7 @@ static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_
 		scr_coord_val w = img2->w;
 		// tile it wide
 		while(  w <= row.w  ) {
-			simgraph16_draw_color_img( i2, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+			simgraph16_draw_base_img( i2, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
 			row.x += w;
 			row.w -= w;
 		}
@@ -1811,7 +1811,7 @@ static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_
 		if(  row.w > 0  ) {
 			clip_dimension const cl = simgraph16_get_clip_rect(CLIP_NUM_DEFAULT_VALUE);
 			simgraph16_set_clip_rect( cl.x, cl.y, max(0,min(row.get_right(),cl.xx)-cl.x), cl.h CLIP_NUM_DEFAULT, false);
-			simgraph16_draw_color_img( i2, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+			simgraph16_draw_base_img( i2, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
 			simgraph16_set_clip_rect(cl.x, cl.y, cl.w, cl.h CLIP_NUM_DEFAULT, false);
 		}
 	}
@@ -1897,7 +1897,7 @@ static void simgraph16_draw_stretch_map(const stretch_map_t &imag, scr_rect area
 
 static void display_three_blend_row( image_id i1, image_id i2, image_id i3, scr_rect row, FLAGGED_PIXVAL color )
 {
-	img_t* img1 = imagemanager_t::get_image(i1, 0, 0);
+	img_t* img1 = imagemanager_t::get_image(i1, 0);
 	if (img1) {
 		scr_coord_val w = img1->w;
 		simgraph16_draw_rezoomed_img_blend(i1, row.x, row.y, 0, color, false, true CLIPNUM_IGNORE);
@@ -1905,14 +1905,14 @@ static void display_three_blend_row( image_id i1, image_id i2, image_id i3, scr_
 		row.w -= w;
 	}
 	// right
-	img_t* img3 = imagemanager_t::get_image(i3, 0, 0);
+	img_t* img3 = imagemanager_t::get_image(i3, 0);
 	if (img3) {
 		scr_coord_val w = img3->w;
 		simgraph16_draw_rezoomed_img_blend(i3, row.get_right() - w, row.y, 0, color, false, true CLIPNUM_IGNORE);
 		row.w -= w;
 	}
 	// middle
-	img_t* img2 = imagemanager_t::get_image(i2, 0, 0);
+	img_t* img2 = imagemanager_t::get_image(i2, 0);
 	if (img2) {
 		scr_coord_val w = img2->w;
 		// tile it wide
@@ -2023,12 +2023,13 @@ static void display_color_img_wc_daytime(const STORED_PIXVAL* sp, scr_coord_val 
  */
 void simgraph16_draw_color_img(const image_id n, scr_coord_val xp, scr_coord_val yp, sint8 player_nr, const bool daynight, const bool dirty  CLIP_NUM_DEF)
 {
-    if(  img_t *image = imagemanager_t::get_image(n,player_nr,true)) {
+    if(  img_t *image = imagemanager_t::get_image(n,player_nr)) {
 		if(  daynight  ||  night_shift == 0  ) {
 			simgraph16_draw_img_aux( n, xp, yp, player_nr, true, dirty  CLIP_NUM_PAR);
 			return;
 		}
 		else {
+			// should never ever end here
 			image = imagemanager_t::get_base_image(n);
 			// do player colour substitution but not daynight - can't use cached images. Do NOT call multithreaded.
 			// now test if visible and clipping needed
@@ -2080,15 +2081,15 @@ void simgraph16_draw_color_img(const image_id n, scr_coord_val xp, scr_coord_val
 
 
 /**
- * draw unscaled images, replaces base color
+ * draw unscaled images, replaces base color, usuaully GUI, only day images
  */
-static void simgraph16_draw_base_img(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const bool daynight, const bool dirty  CLIP_NUM_DEF)
+static void simgraph16_draw_base_img(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
-	if(  g_simgraph16.tile_raster_width == g_simgraph16.base_tile_raster_width  ) {
+	if(  g_simgraph16.tile_raster_width == g_simgraph16.base_tile_raster_width  &&  night_shift == 0) {
 		// same size => use standard routine
-		simgraph16_draw_color_img( n, xp, yp, player_nr, daynight, dirty  CLIP_NUM_PAR);
+		simgraph16_draw_color_img( n, xp, yp, player_nr, true, dirty  CLIP_NUM_PAR);
 	}
-   else if(img_t* image = imagemanager_t::get_base_image(n)) {
+	else if(img_t* image = imagemanager_t::get_base_image(n)) {
 		// now test if visible and clipping needed
 		const scr_coord_val x = image->x + xp;
 		      scr_coord_val y = image->y + yp;
@@ -2107,11 +2108,11 @@ static void simgraph16_draw_base_img(const image_id n, scr_coord_val xp, scr_coo
 
 		// colors for 2nd company color
 		if(player_nr>=0) {
-			activate_player_color( player_nr, daynight );
+			activate_player_color( player_nr, false );
 		}
 		else {
 			// no player
-			activate_player_color( 0, daynight );
+			activate_player_color( 0, false );
 		}
 
 		// color replacement needs the original data => sp points to non-cached data
@@ -2133,10 +2134,10 @@ static void simgraph16_draw_base_img(const image_id n, scr_coord_val xp, scr_coo
 			}
 			// clipping at poly lines?
 			if(  CR.number_of_clips > 0  ) {
-				daynight ? display_img_pc<colored>(h, x, y, sp  CLIP_NUM_PAR) : display_img_pc<daytime>(h, x, y, sp  CLIP_NUM_PAR);
+				false ? display_img_pc<colored>(h, x, y, sp  CLIP_NUM_PAR) : display_img_pc<daytime>(h, x, y, sp  CLIP_NUM_PAR);
 			}
 			else {
-				daynight ? display_color_img_wc(sp, x, y, h  CLIP_NUM_PAR) : display_color_img_wc_daytime(sp, x, y, h  CLIP_NUM_PAR);
+				false ? display_color_img_wc(sp, x, y, h  CLIP_NUM_PAR) : display_color_img_wc_daytime(sp, x, y, h  CLIP_NUM_PAR);
 			}
 		}
 
@@ -2437,7 +2438,7 @@ static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const 
  */
 static void simgraph16_draw_rezoomed_img_blend(const image_id n, scr_coord_val xp, scr_coord_val yp, const signed char /*player_nr*/, const FLAGGED_PIXVAL color_index, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
-	if(img_t *image=imagemanager_t::get_image(n,0,0)) {
+	if(img_t *image=imagemanager_t::get_image(n,0)) {
        PIXVAL *sp = image->data;
 
 		// now, since zooming may have change this image
@@ -2501,8 +2502,8 @@ static void simgraph16_draw_rezoomed_img_blend(const image_id n, scr_coord_val x
 
 static void simgraph16_draw_rezoomed_img_alpha(const image_id n, const image_id alpha_n, const unsigned alpha_flags, scr_coord_val xp, scr_coord_val yp, const sint8 /*player_nr*/, const FLAGGED_PIXVAL color_index, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
-	img_t* image = imagemanager_t::get_image(n, 0, 0);
-	img_t* alpha_image = imagemanager_t::get_image(alpha_n, 0, 0);
+	img_t* image = imagemanager_t::get_image(n, 0);
+	img_t* alpha_image = imagemanager_t::get_image(alpha_n, 0);
 	if(  image  &&  alpha_image  ) {
        PIXVAL *sp = image->data;
 		// alphamap image uses base data as we don't want to recode

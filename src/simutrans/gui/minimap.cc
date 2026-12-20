@@ -1625,7 +1625,7 @@ void minimap_t::draw(scr_coord pos)
 						image_id img = skinverwaltung_t::station_type->get_image_id(type);
 						if(  img!=IMG_EMPTY  ) {
 							// needs fixing!!!
-							gfx->draw_color_img( img, temp_stop.x+diagonal_dist+4+(icon/2)*12, temp_stop.y+diagonal_dist+4+(icon&1)*12, station->get_first_owner()->get_player_nr(), false, false CLIP_NUM_DEFAULT);
+							gfx->draw_base_img( img, temp_stop.x+diagonal_dist+4+(icon/2)*12, temp_stop.y+diagonal_dist+4+(icon&1)*12, station->get_first_owner()->get_player_nr(), false, false CLIP_NUM_DEFAULT);
 							icon++;
 						}
 					}

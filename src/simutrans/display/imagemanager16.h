@@ -20,9 +20,11 @@ public:
 	// attention, pointer is random
 	static img_t* get_image_size(image_id id);
 
+	// base image (might be zoomed for unzoomable images)
 	static img_t* get_base_image(image_id id);
 
-	static img_t* get_image(image_id id, uint8 player_nr, bool daynight);
+	// always recoded image (zoomed, daynight)
+	static img_t* get_image(image_id id, uint8 player_nr);
 
 	static uint32 get_count();
 
