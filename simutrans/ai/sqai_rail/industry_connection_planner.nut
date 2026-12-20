@@ -114,7 +114,7 @@ class industry_connection_planner_t extends manager_t
     }
 
     print("Plan link for " + freight + " from " + fsrc.get_name() + " at " + fsrc.x + "," + fsrc.y + " to "+ fdest.get_name() + " at " + fdest.x + "," + fdest.y)
-    if ( print_message_box > 0 ) {
+    if ( print_message_box == 0 ) {
       gui.add_message_at(our_player, "Plan link for " + freight + " from " + fsrc.get_name() + " at " + fsrc.x + "," + fsrc.y + " to "+ fdest.get_name() + " at " + fdest.x + "," + fdest.y, world.get_time())
     }
 
@@ -198,10 +198,10 @@ class industry_connection_planner_t extends manager_t
   {
 
     // set line build cost 0
-    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 1)
-    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 2)
-    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 3)
-    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 4)
+    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 1) // rail
+    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 2) // road
+    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 3) // ship
+    industry_manager.set_link_build_cost(fsrc, fdest, freight, 0, 4) // air
 
     if ( wt_name.len() == 4 ) {
       wt_name.resize(17, null)

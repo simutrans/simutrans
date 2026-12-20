@@ -131,8 +131,10 @@ class prototyper_t extends node_t
    */
   function step()
   {
-    wt_name.resize(17, null)
-    wt_name.insert(16, "wt_air")
+    if ( wt_name.len() == 4 ) {
+      wt_name.resize(17, null)
+      wt_name.insert(16, "wt_air")
+    }
 
     if ( print_message_box == 1 ) {
       local units = get_max_convoi_length(wt)
@@ -359,9 +361,10 @@ class prototyper_t extends node_t
 
       }
 
-        if ( print_message_box > 0 && wt == wt_air ) {
-          gui.add_message_at(our_player, "min_speed: " + min_speed, world.get_time())
-        }
+      if ( print_message_box > 0 && wt == wt_air ) {
+        gui.add_message_at(our_player, "min_speed: " + min_speed, world.get_time())
+      }
+
       // check if convoy finished
       if (test.can_be_last() && !c.missing_freight  &&  c.min_top_speed >= min_speed) {
         // evaluate this candidate
@@ -371,7 +374,7 @@ class prototyper_t extends node_t
           if ( print_message_box == 4 ) {
             gui.add_message_at(our_player, test.get_name() + " evaluate this candidate: " + value, world.get_time())
           }
-          if (best==null  ||  value > best_value) {
+          if ( best==null || value > best_value ) {
             best = c
             best_value = value
           }

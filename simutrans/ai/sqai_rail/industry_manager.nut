@@ -52,6 +52,7 @@ class industry_link_t
   build_cost_rail = 0
   build_cost_road = 0
   build_cost_ship = 0
+  build_cost_air  = 0
   // 1 - link has combined lines
   combined_link = 0
   /*
@@ -195,6 +196,7 @@ class industry_manager_t extends manager_t
    *  1 - build_cost_rail
    *  2 - build_cost_road
    *  3 - build_cost_ship
+   *  4 - build_cost_air
    *
    */
   function set_link_build_cost(src, des, fre, cost, select)
@@ -244,6 +246,16 @@ class industry_manager_t extends manager_t
           i = 1
         }
         break
+      case 4:
+        try {
+          link_list[k].build_cost_air = cost
+        }
+        catch(ev) {
+          // not existing - create entry
+          l.build_cost_air = cost
+          i = 1
+        }
+        break
     }
     if ( i == 1 ) {
       link_list[k] <- l
@@ -267,6 +279,9 @@ class industry_manager_t extends manager_t
         break
       case 3:
         return link.build_cost_ship
+        break
+      case 4:
+        return link.build_cost_air
         break
     }
   }
@@ -1219,7 +1234,7 @@ class industry_manager_t extends manager_t
         if ( wt == wt_rail && line.double_ways_build > 0 ) {
           costs += line.double_ways_count*8*(way_obj.get_cost()/100)
         }
-        if ( our_player.get_current_cash() > costs ) {
+        if ( our_player.get_current_cash() > costs && wt == wt_rail ) {
           for ( local i = 1; i < nexttile.len(); i++ ) {
             local tile_way_1 = tile_x(nexttile[i-1].x, nexttile[i-1].y, nexttile[i-1].z)
             local tile_way_2 = tile_x(nexttile[i].x, nexttile[i].y, nexttile[i].z)
@@ -1228,6 +1243,41 @@ class industry_manager_t extends manager_t
               if ( print_message_box == 7 && err != null ) {
                 gui.add_message_at(our_player, " ## err upgrade way: " + err, tile_way_1)
               }
+
+              // upgrade narrow diagonals
+              if ( i > 1 ) {
+                // 0 - nexttile[i]; 1 - nexttile[i-1]; 2 - nexttile[i-2]
+                local way_dirs = [nexttile[i].get_way_dirs(wt), nexttile[i-1].get_way_dirs(wt), nexttile[i-2].get_way_dirs(wt)]
+                if ( dir.is_threeway(way_dirs[0]) && dir.is_threeway(way_dirs[2]) ) {
+                  local cx = 0
+                  local cy = 0
+                  switch (way_dirs[1]) {
+                    case 3:
+                      cx = 1
+                      cy = -1
+                      break
+                    case 6:
+                      cx = 1
+                      cy = 1
+                      break
+                    case 9:
+                      cx = -1
+                      cy = -1
+                      break
+                    case 12:
+                      cx = -1
+                      cy = 1
+                      break
+                  }
+                  local build_tile = tile_x(nexttile[i-1].x+cx, nexttile[i-1].y+cy, nexttile[i-1].z)
+                  err = command_x.build_way(our_player, nexttile[i-1], build_tile, way_obj, true)
+                  if ( err != null ) {
+                    gui.add_message_at(our_player, " ## err upgrade double way: " + err, build_tile)
+                    err = null
+                  }
+                }
+              }
+
               while ( err != null ) {
                 tile_way_1 = square_x(tile_way_1.x, tile_way_1.y).get_ground_tile()
                 tile_way_2 = square_x(tile_way_2.x, tile_way_2.y).get_ground_tile()

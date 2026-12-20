@@ -217,7 +217,7 @@ class factorysearcher_t extends manager_t
 
       if (!g_complete  &&  !end_consumer) {
         dbgprint(indent + "No supply of " + good + " for " + fab.get_name())
-        gui.add_message_at(our_player, " No supply of  " + good + " for " + fab.get_name(), world.get_time())
+        //gui.add_message_at(our_player, " No supply of  " + good + " for " + fab.get_name(), world.get_time())
         // no suppliers for this good
         return -1
       }
@@ -254,6 +254,7 @@ class factorysearcher_t extends manager_t
   function plan_missing_link(fab, indent = "")
   {
     dbgprint(indent + "Missing link for factory " + fab.get_name() + " at " + fab.x + "," + fab.y)
+    //gui.add_message_at(our_player, indent + "Missing link for factory " + fab.get_name() + " at " + fab.x + "," + fab.y, world.get_time())
     // source of raw material?
     if (fab.input.len() == 0) return false;
 
@@ -266,18 +267,26 @@ class factorysearcher_t extends manager_t
     local count = 0;
     // iterate all input goods and search for supply
     foreach(good, islot in fab.input) {
+      count++
       // check for current supply
       if ( 4*(islot.get_storage()[0] + islot.get_in_transit()[0]) > islot.max_storage) {
         dbgprint(indent + ".. enough supply of " + good)
         continue
       }
+
+      local supplier_list = []
       // find suitable supplier
       foreach(s in suppliers) {
 
-        if ( !(good in s.output)) continue;
+        local state = industry_manager.get_link_state(s, fab, good)
+        //gui.add_message_at(our_player, indent + " .. " + count + ".. connection for " + good + " from " + s.get_name() + " to " + fab.get_name() + " already "
+        //         + (state == industry_link_t.st_built ? "built" : "planned"), world.get_time())
+        if ( !(good in s.output) ) {
+          //gui.add_message_at(our_player, ".. Factory " + fab.get_name() + " at " + fab.x + "," + fab.y + " not suppliers for " + good, world.get_time())
+          continue
+        }
 
         // connection forbidden? planned? built?
-        local state = industry_manager.get_link_state(s, fab, good)
         if (state != industry_link_t.st_free) {
           if (state == industry_link_t.st_built  ||  state == industry_link_t.st_planned) {
             dbgprint(indent + ".. connection for " + good + " from " + s.get_name() + " to " + fab.get_name() + " already "
@@ -296,10 +305,32 @@ class factorysearcher_t extends manager_t
           // this is our link
           dbgprint(indent + ".. plan this connection")
           //gui.add_message_at(our_player, indent + ".. plan this connection", world.get_time())
-          plan_connection(s, fab, good)
+          supplier_list.append(s)
+          //plan_connection(s, fab, good)
         }
+        //return true
+      }
+
+      // select fab
+      if ( supplier_list.len() > 1 ) {
+        local f = 0
+        local supplier_id = 0
+        for ( local x = 0; x < supplier_list.len(); x++ ) {
+          local supplier_distance = abs( supplier_list[x].x - fab.x ) + abs( supplier_list[x].y - fab.y )
+          //gui.add_message_at(our_player, supplier_list[x].get_name() + " " + coord_to_string(coord(supplier_list[x].x, supplier_list[x].y)) + " - " + fab.get_name() + " .. distance this connection " + supplier_distance, world.get_time())
+          if ( supplier_distance < f || f == 0 ) {
+            supplier_id = x
+            f = supplier_distance
+          }
+        }
+        //gui.add_message_at(our_player, supplier_id + " .. plan this connection", world.get_time())
+        plan_connection(supplier_list[supplier_id], fab, good)
+        return true
+      } else if ( supplier_list.len() == 1 ) {
+        plan_connection(supplier_list[0], fab, good)
         return true
       }
+      //return true
     }
     return false // all links are connected
   }
