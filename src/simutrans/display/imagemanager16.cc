@@ -1,12 +1,19 @@
-#include "../tpl/vector_tpl.h"
-#include "imagemanager16.h"
-#include "../dataobj/environment.h"
-#include "../simdebug.h"
+/*
+ * This file is part of the Simutrans project under the Artistic License.
+ * (see LICENSE.txt)
+ */
+
 #include "../simtypes.h"
+#include "../simdebug.h"
+
+#include "../tpl/vector_tpl.h"
+#include "../dataobj/environment.h"
+
 #include "simgraph.h"
+#include "simgraph_palette.h"
 #include "simgraph16.h"
 
-#define TRANSPARENT_RUN (0x8000u)
+#include "imagemanager16.h"
 
 #ifdef MULTI_THREAD
 // currently just redrawing/rezooming
@@ -15,9 +22,256 @@ static pthread_mutex_t recode_img_mutex;
 #include "../utils/simthread.h"
 #endif
 
-void activate_player_color(sint8 player_nr, bool daynight);
-extern PIXVAL rgbmap_day_night[];
-PIXVAL pixval_to_rgb343(PIXVAL c);
+/******************** color functions *****************************/
+
+#define RGBMAPSIZE (0x8000+LIGHT_COUNT+MAX_PLAYER_COUNT+1024 /* 343 transparent */)
+
+/*
+ * mapping tables for RGB 555 to actual output format
+ * plus the special (player, day&night) colors appended
+ *
+ * 0x0000 - 0x7FFF: RGB colors
+ * 0x8000 - 0x800F: Player colors
+ * 0x8010 - 0x001F: Day&Night special colors
+ * There are also transparent colors in 31 transparency levels
+ * The following transparent colors are not in the colortable
+ * 0x0x83F3 - 0xFFA1: 3 4 3 RGB transparent colors in 31 transparency levels
+ */
+static PIXVAL rgbmap_day_night[RGBMAPSIZE];
+
+/*
+ * same as rgbmap_day_night, but always daytime colors
+ */
+static PIXVAL rgbmap_all_day[RGBMAPSIZE];
+
+/*
+ * used by pixel copy functions, is one of rgbmap_day_night
+ * rgbmap_all_day
+ */
+PIXVAL* rgbmap_current = 0;
+
+
+/*
+ * mapping table for special-colors (AI player colors)
+ * to actual output format - day&night mode
+ * 16 sets of 16 colors
+ */
+static PIXVAL specialcolormap_day_night[256];
+
+
+/*
+ * mapping table for special-colors (AI player colors)
+ * to actual output format - all day mode
+ * 16 sets of 16 colors
+ */
+PIXVAL specialcolormap_all_day[256];
+
+
+#define TRANSPARENT_RUN (0x8000u)
+
+#define PIXVAL_SPECIAL_COLOR_START (0x8000)
+#define PIXVAL_TRANSPARENT_START (0x8020+(31*31))
+#define PIXVAL_TRANSPARENT_END (0x8020+(16*31)+(0x3FF*31))
+
+static int light_level = 0;
+
+/*
+ * special colors during nighttime
+ */
+static rgb888_t display_night_lights[LIGHT_COUNT] = {
+	{ 0xD3, 0xC3, 0x80 }, // Dark windows, lit yellowish at night
+	{ 0x80, 0xC3, 0xD3 }, // Lighter windows, lit blueish at night
+	{ 0xFF, 0xFF, 0x53 }, // Yellow light
+	{ 0xFF, 0x21, 0x1D }, // Red light
+	{ 0x01, 0xDD, 0x01 }, // Green light
+	{ 0x6B, 0x6B, 0x6B }, // Non-darkening grey 1 (menus)
+	{ 0x9B, 0x9B, 0x9B }, // Non-darkening grey 2 (menus)
+	{ 0xB3, 0xB3, 0xB3 }, // non-darkening grey 3 (menus)
+	{ 0xC9, 0xC9, 0xC9 }, // Non-darkening grey 4 (menus)
+	{ 0xDF, 0xDF, 0xDF }, // Non-darkening grey 5 (menus)
+	{ 0xFF, 0xFF, 0xE3 }, // Nearly white light at day, yellowish light at night
+	{ 0xD3, 0xC3, 0x80 }, // Windows, lit yellow
+	{ 0xD3, 0xC3, 0x80 }, // Windows, lit yellow
+	{ 0xE1, 0x00, 0xE1 }, // purple light for signals
+	{ 0x01, 0x01, 0xFF }  // blue light
+};
+
+// offsets of first and second company color
+static uint8 player_offsets[MAX_PLAYER_COUNT][2];
+
+static uint8 player_night = 0xFF;
+static uint8 player_day = 0xFF;
+
+
+void activate_player_color(sint8 player_nr, bool daynight)
+{
+	// caches the last settings
+	if (!daynight) {
+		if (player_day != player_nr) {
+			int i;
+			player_day = player_nr;
+			for (i = 0; i < 8; i++) {
+				rgbmap_all_day[0x8000 + i] = specialcolormap_all_day[player_offsets[player_day][0] + i];
+				rgbmap_all_day[0x8008 + i] = specialcolormap_all_day[player_offsets[player_day][1] + i];
+			}
+		}
+		rgbmap_current = rgbmap_all_day;
+	}
+	else {
+		// changing color table
+		if (player_night != player_nr) {
+			int i;
+			player_night = player_nr;
+			for (i = 0; i < 8; i++) {
+				rgbmap_day_night[0x8000 + i] = specialcolormap_day_night[player_offsets[player_night][0] + i];
+				rgbmap_day_night[0x8008 + i] = specialcolormap_day_night[player_offsets[player_night][1] + i];
+			}
+		}
+		rgbmap_current = rgbmap_day_night;
+	}
+}
+
+inline static PIXVAL rgb_to_pixval(rgb888_t col)
+{
+	return ((col.r & 0xF8) << 8) | ((col.g & 0xFC) << 3) | (col.b >> 3);
+}
+
+static int night_shift = -1;
+
+void imagemanager_t::calc_base_pal_from_night_shift(const int night)
+{
+	if (night == night_shift) {
+		return;
+	}
+
+	const int night2 = min(night, 4);
+	const int day = 4 - night2;
+	unsigned int i;
+	night_shift = night;
+
+	// constant multiplier 0,66 - dark night  255 will drop to 49, 55 to 10
+	//                     0,7  - dark, but all is visible     61        13
+	//                     0,73                                72        15
+	//                     0,75 - quite bright                 80        17
+	//                     0,8    bright                      104        22
+
+	const double RG_night_multiplier = pow(0.75, night) * ((light_level + 8.0) / 8.0);
+	const double B_night_multiplier = pow(0.83, night) * ((light_level + 8.0) / 8.0);
+
+	for (i = 0; i < 0x8000; i++) {
+		// (1<<15) this is total no of all possible colors in RGB555)
+		// RGB 555 input
+		int R = (i & 0x7C00) >> 7;
+		int G = (i & 0x03E0) >> 2;
+		int B = (i & 0x001F) << 3;
+		// lines generate all possible colors in 555RGB code - input
+		// however the result is in 888RGB - 8bit per channel
+
+		R = (int)(R * RG_night_multiplier);
+		G = (int)(G * RG_night_multiplier);
+		B = (int)(B * B_night_multiplier);
+
+		rgbmap_day_night[i] = rgb_to_pixval({ (uint8)R, (uint8)G, (uint8)B });
+	}
+
+	// again the same but for transparent colors
+	for (i = 0; i < 0x0400; i++) {
+		// RGB 343 input
+		int R = (i & 0x0380) >> 2;
+		int G = (i & 0x0078) << 1;
+		int B = (i & 0x0007) << 5;
+#if 0	// Transparent colors darken a dark landscape => so we do not touch them
+		// lines generate all possible colors in 343RGB code - input
+		// however the result is in 888RGB - 8bit per channel
+		R = (int)(R * RG_night_multiplier);
+		G = (int)(G * RG_night_multiplier);
+		B = (int)(B * B_night_multiplier);
+#endif
+		PIXVAL color = rgb_to_pixval({ (uint8)R, (uint8)G, (uint8)B });
+		rgbmap_day_night[0x8000 + MAX_PLAYER_COUNT + LIGHT_COUNT + i] = color;
+	}
+
+	// player color map (and used for map display etc.)
+	for (i = 0; i < SPECIAL_COLOR_COUNT; i++) {
+		const int R = (int)(special_pal[i].r * RG_night_multiplier);
+		const int G = (int)(special_pal[i].g * RG_night_multiplier);
+		const int B = (int)(special_pal[i].b * B_night_multiplier);
+
+		specialcolormap_day_night[i] = rgb_to_pixval({ (uint8)R, (uint8)G, (uint8)B });
+	}
+
+	// special light colors (actually, only non-darkening greys should be used)
+	for (i = 0; i < LIGHT_COUNT; i++) {
+		specialcolormap_day_night[SPECIAL_COLOR_COUNT + i] = rgb_to_pixval(display_day_lights[i]);
+	}
+
+	// init with black for forbidden colors
+	for (i = SPECIAL_COLOR_COUNT + LIGHT_COUNT; i < 256; i++) {
+		specialcolormap_day_night[i] = 0;
+	}
+
+	// default player colors
+	for (i = 0; i < 8; i++) {
+		rgbmap_day_night[0x8000 + i] = specialcolormap_day_night[player_offsets[0][0] + i];
+		rgbmap_day_night[0x8008 + i] = specialcolormap_day_night[player_offsets[0][1] + i];
+	}
+	player_night = 0;
+
+	// Lights
+	for (i = 0; i < LIGHT_COUNT; i++) {
+		const int day_R = display_day_lights[i].r;
+		const int day_G = display_day_lights[i].g;
+		const int day_B = display_day_lights[i].b;
+
+		const int night_R = display_night_lights[i].r;
+		const int night_G = display_night_lights[i].g;
+		const int night_B = display_night_lights[i].b;
+
+		const int R = (day_R * day + night_R * night2) >> 2;
+		const int G = (day_G * day + night_G * night2) >> 2;
+		const int B = (day_B * day + night_B * night2) >> 2;
+
+		PIXVAL color = rgb_to_pixval({ (uint8)max(R,0), (uint8)max(G,0), (uint8)max(B,0) });
+		rgbmap_day_night[0x8000 + MAX_PLAYER_COUNT + i] = color;
+	}
+
+	// convert to RGB xxx
+	imagemanager_t::recode();
+	gfx->mark_screen_dirty();
+}
+
+
+// set first and second company color for player
+void imagemanager_t::set_player_color_scheme(const int player, const uint8 col1, const uint8 col2)
+{
+	if (player_offsets[player][0] != col1 || player_offsets[player][1] != col2) {
+		// set new player colors
+		player_offsets[player][0] = col1;
+		player_offsets[player][1] = col2;
+
+		if (player == player_day || player == player_night) {
+			// and recalculate map (and save it)
+			calc_base_pal_from_night_shift(0);
+			memcpy(rgbmap_all_day, rgbmap_day_night, RGBMAPSIZE * sizeof(PIXVAL));
+			if (night_shift != 0) {
+				calc_base_pal_from_night_shift(night_shift);
+			}
+			// calc_base_pal_from_night_shift resets player_night to 0
+			player_day = player_night;
+		}
+
+		imagemanager_t::recode();
+		gfx->mark_screen_dirty();
+	}
+}
+
+void imagemanager_t::set_light_color(int light_idx, rgb888_t day_colour, rgb888_t night_colour)
+{
+	display_day_lights[light_idx] = day_colour;
+	display_night_lights[light_idx] = night_colour;
+}
+
+/*********************************** image functions ********************************/
 
 // Flags for recoding
 #define FLAG_HAS_PLAYER_COLOR (1)
@@ -60,6 +314,20 @@ vector_tpl<imd> images;
 static bool image_manager_ready = false;
 
 
+PIXVAL pixval_to_rgb343(PIXVAL rgb)
+{
+	//         msb          lsb
+	// rgb555: xrrrrrgggggbbbbb
+	// rgb565: rrrrrggggggbbbbb
+	// rgb343:       rrrggggbbb
+#ifdef RGB555
+	return ((rgb >> 5) & 0x0380) | ((rgb >> 3) & 0x0078) | ((rgb >> 2) & 0x07);
+#else
+	return ((rgb >> 6) & 0x0380) | ((rgb >> 4) & 0x0078) | ((rgb >> 2) & 0x07);
+#endif
+}
+
+
 /**
  * Convert a certain image data to actual output data
  */
@@ -78,20 +346,21 @@ static void recode_img_src_target(scr_coord_val h, PIXVAL* src, PIXVAL* target)
 						if (*src < 0x8020 + (31 * 16)) {
 							// expand transparent player color
 							const uint8 alpha = (*src - 0x8020) % 31;
-							const PIXVAL colour = rgbmap_day_night[(*src - 0x8020) / 31 + 0x8000];
+							const PIXVAL colour = rgbmap_current[(*src - 0x8020) / 31 + 0x8000];
 
 							*target++ = 0x8020 + 31 * 31 + pixval_to_rgb343(colour) * 31 + alpha;
 							src++;
 						}
 						else {
-                         *target++ = *src++;
+							// other transparent colors are not darkened
+							*target++ = *src++;
 						}
 					}
 				}
 				else {
 					// now just convert the color pixels
 					while (runlen--) {
-						*target++ = rgbmap_day_night[*src++];
+						*target++ = rgbmap_current[*src++];
 					}
 				}
 				// next clear run or zero = end
@@ -142,26 +411,29 @@ static void recode_base_img(const image_id n, const sint8 player_nr)
 	imd& im = images[n];
 #ifdef MULTI_THREAD
 	pthread_mutex_lock(&recode_img_mutex);
-	if ((im.player_flags & (1 << player_nr)) == 0) {
+	if ((im.base_player_flags & (1 << player_nr)) == 0) {
 		// other thread did already the re-code...
 		pthread_mutex_unlock(&recode_img_mutex);
 		return;
 	}
 #endif
-	if (im.recode_flags & FLAG_HAS_PLAYER_COLOR && im.base_player_data == NULL) {
-		im.player_data = (PIXVAL**)MALLOCN(PIXVAL*, MAX_PLAYER_COUNT);
-		memset(im.player_data, 0, sizeof(PIXVAL*) * MAX_PLAYER_COUNT);
+	bool use_multiplayer = im.recode_flags & FLAG_HAS_PLAYER_COLOR;
+	if (use_multiplayer && im.base_player_data == NULL) {
+		im.base_player_data = (PIXVAL**)MALLOCN(PIXVAL*, MAX_PLAYER_COUNT);
+		memset(im.base_player_data, 0, sizeof(PIXVAL*) * MAX_PLAYER_COUNT);
 	}
 	bool use_zoomed = im.zoom_data && !(im.recode_flags & FLAG_ZOOMABLE);	// zoomed as base!
 	PIXVAL* src = use_zoomed ? im.zoom_data : im.base_data;
-	PIXVAL*& dest = (im.recode_flags & FLAG_HAS_PLAYER_COLOR) ? im.player_data[player_nr] : im.recoded_data;
+	sint16 h = use_zoomed ? im.img.h : im.base.h;
+	uint32 len = use_zoomed ? im.zoom_len : im.base_len;
+	PIXVAL*& dest = use_multiplayer ? im.base_player_data[player_nr] : im.base_recoded_data;
 	if (dest == NULL) {
-		dest = MALLOCN(PIXVAL, use_zoomed ? im.zoom_len : im.base_len);
+		dest = MALLOCN(PIXVAL, len);
 	}
 	// contains now the player color for day ...
 	activate_player_color(player_nr, false);
-	recode_img_src_target(im.img.h, src, dest);
-	im.player_flags &= ~(1 << player_nr);
+	recode_img_src_target(h, src, dest);
+	im.base_player_flags &= ~(1 << player_nr);
 #ifdef MULTI_THREAD
 	pthread_mutex_unlock(&recode_img_mutex);
 #endif
@@ -251,6 +523,9 @@ static void rezoom_img(const image_id n, const uint8 zoom_factor)
 #endif
 		// we may need night conversion afterwards
 		img.player_flags = 0xFFFF; // recode all player colors
+		if (img.recode_flags & FLAG_ZOOMABLE == 0) {
+			img.base_player_flags = 0xFFFF; // recode all base player colors
+		}
 
 		//  we recalculate the len (since it may be larger than before)
 		// thus we have to free the old caches
@@ -775,6 +1050,20 @@ void imagemanager_t::init()
 		rezoom_size[i] = 0;
 	}
 	image_manager_ready = true;
+
+	// Calculate daylight rgbmap and save it for unshaded tile drawing
+	// init player colors
+	for (int i = 0; i < MAX_PLAYER_COUNT; i++) {
+		player_offsets[i][0] = i * 8;
+		player_offsets[i][1] = i * 8 + 24;
+	}
+	player_day = 0;
+
+	calc_base_pal_from_night_shift(0);
+
+	memcpy(specialcolormap_all_day, specialcolormap_day_night, 256 * sizeof(PIXVAL));
+	memcpy(rgbmap_all_day, rgbmap_day_night, RGBMAPSIZE * sizeof(PIXVAL));
+
 }
 
 
@@ -817,7 +1106,7 @@ img_t* imagemanager_t::get_image_size(image_id id)
 
 // base image (can be xoomed in case of unrezoomable images!)
 // 
-img_t* imagemanager_t::get_base_image(image_id id)
+img_t* imagemanager_t::get_base_image_size(image_id id)
 {
 	if (id < images.get_count()) {
 		imd& image = images[id];
@@ -830,6 +1119,24 @@ img_t* imagemanager_t::get_base_image(image_id id)
 			image.img.data = image.zoom_data;
 			return &(images[id].img);
 		}
+	}
+	return NULL;
+}
+
+
+// with all player colors etc flattened.
+img_t* imagemanager_t::get_base_image(image_id id, uint8 player_nr)
+{
+	if (id < images.get_count()) {
+		imd& image = images[id];
+		player_nr *= image.base_player_flags & FLAG_HAS_PLAYER_COLOR;
+		if (image.base_player_flags & (1 << player_nr)) {
+			recode_base_img(id, player_nr);
+		}
+		// zoomed or not?
+		img_t& im = (image.recode_flags & FLAG_ZOOMABLE || image.zoom_data == NULL) ? image.base : image.img;
+		im.data = (image.recode_flags & FLAG_HAS_PLAYER_COLOR) ? image.base_player_data[player_nr] : image.base_recoded_data;
+		return &im;
 	}
 	return NULL;
 }
@@ -899,8 +1206,6 @@ image_id imagemanager_t::register_image(const image_t* image_in)
 	if (image_in->zoomable) {
 		image.recode_flags |= FLAG_ZOOMABLE;
 	}
-	image.player_flags = 0xFFFF; // recode all player colors
-	image.zoom_factor = ZOOM_NEUTRAL;
 
 	// find out if there are really player colors
 	for (PIXVAL* src = image_in->data, y = 0; y < image_in->h; ++y) {
@@ -932,7 +1237,10 @@ image_id imagemanager_t::register_image(const image_t* image_in)
 	}
 
 	image.player_data = NULL;
+	image.player_flags = 0xFFFF; // recode all player colors
+
 	image.base_player_data = NULL;
+	image.base_player_flags = 0xFFFF; // recode all player colors
 
 	image.zoom_data = NULL;
 	image.zoom_len = 0;

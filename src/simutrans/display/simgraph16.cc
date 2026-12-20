@@ -247,8 +247,6 @@ static font_t default_font;
 static int default_font_numberwidth = 0;
 
 
-#define RGBMAPSIZE (0x8000+LIGHT_COUNT+MAX_PLAYER_COUNT+1024 /* 343 transparent */)
-
 // RGB 555/565 specific functions
 
 // different masks needed for RGB 555 and RGB 565 for blending
@@ -277,62 +275,15 @@ inline PIXVAL rgb_shr1(PIXVAL c) { return (c >> 1) & ONE_OUT; }
 inline PIXVAL rgb_shr2(PIXVAL c) { return (c >> 2) & TWO_OUT; }
 
 
-/*
- * mapping tables for RGB 555 to actual output format
- * plus the special (player, day&night) colors appended
- *
- * 0x0000 - 0x7FFF: RGB colors
- * 0x8000 - 0x800F: Player colors
- * 0x8010 - 0x001F: Day&Night special colors
- * There are also transparent colors in 31 transparency levels
- * The following transparent colors are not in the colortable
- * 0x0x83F3 - 0xFFA1: 3 4 3 RGB transparent colors in 31 transparency levels
- */
-PIXVAL rgbmap_day_night[RGBMAPSIZE];
-
-
-/*
- * same as rgbmap_day_night, but always daytime colors
- */
-static PIXVAL rgbmap_all_day[RGBMAPSIZE];
-
-
-/*
- * used by pixel copy functions, is one of rgbmap_day_night
- * rgbmap_all_day
- */
-static PIXVAL *rgbmap_current = 0;
-
-
-/*
- * mapping table for special-colors (AI player colors)
- * to actual output format - day&night mode
- * 16 sets of 16 colors
- */
-static PIXVAL specialcolormap_day_night[256];
-
-
-/*
- * mapping table for special-colors (AI player colors)
- * to actual output format - all day mode
- * 16 sets of 16 colors
- */
-PIXVAL specialcolormap_all_day[256];
-
-// offsets of first and second company color
-static uint8 player_offsets[MAX_PLAYER_COUNT][2];
-
-
-#define TRANSPARENT_RUN (0x8000u)
-
-#define PIXVAL_SPECIAL_COLOR_START (0x8000)
-#define PIXVAL_TRANSPARENT_START (0x8020+(31*31))
-#define PIXVAL_TRANSPARENT_END (0x8020+(16*31)+(0x3FF*31))
-
 static scr_coord_val disp_width         = 640; // pitch (in pixels) of the render target texture
 static scr_coord_val disp_actual_width  = 640; // window width
 static scr_coord_val disp_height        = 480; // window height
 
+// from imagemanager_t
+extern PIXVAL* rgbmap_current;
+
+// palette colors to PIXVAL
+extern PIXVAL specialcolormap_all_day[256];
 
 /*
  * Output framebuffer
@@ -355,33 +306,6 @@ static int tile_lines = 0;
 static int tile_buffer_length = 0;
 
 
-static int light_level = 0;
-static int night_shift = -1;
-
-
-/*
- * special colors during nighttime
- */
-static rgb888_t display_night_lights[LIGHT_COUNT] = {
-	{ 0xD3, 0xC3, 0x80 }, // Dark windows, lit yellowish at night
-	{ 0x80, 0xC3, 0xD3 }, // Lighter windows, lit blueish at night
-	{ 0xFF, 0xFF, 0x53 }, // Yellow light
-	{ 0xFF, 0x21, 0x1D }, // Red light
-	{ 0x01, 0xDD, 0x01 }, // Green light
-	{ 0x6B, 0x6B, 0x6B }, // Non-darkening grey 1 (menus)
-	{ 0x9B, 0x9B, 0x9B }, // Non-darkening grey 2 (menus)
-	{ 0xB3, 0xB3, 0xB3 }, // non-darkening grey 3 (menus)
-	{ 0xC9, 0xC9, 0xC9 }, // Non-darkening grey 4 (menus)
-	{ 0xDF, 0xDF, 0xDF }, // Non-darkening grey 5 (menus)
-	{ 0xFF, 0xFF, 0xE3 }, // Nearly white light at day, yellowish light at night
-	{ 0xD3, 0xC3, 0x80 }, // Windows, lit yellow
-	{ 0xD3, 0xC3, 0x80 }, // Windows, lit yellow
-	{ 0xE1, 0x00, 0xE1 }, // purple light for signals
-	{ 0x01, 0x01, 0xFF }  // blue light
-};
-
-
-
 //
 // fwd decls
 //
@@ -392,9 +316,9 @@ static rgb888_t        simgraph16_get_color_rgb              (palette_index_t id
 static rgb888_t        simgraph16_get_pixval_rgb             (PIXVAL c);
 static PIXVAL          simgraph16_rgb_to_pixval              (rgb888_t rgb);
 static void            simgraph16_env_t_rgb_to_system_colors ();
-static void            simgraph16_set_player_color_scheme    (const int player, const uint8 col1, const uint8 col2);
-static void            simgraph16_set_light_color            (int color_idx, rgb888_t day_colour, rgb888_t night_colour);
-static void            simgraph16_set_daynight_level         (int night);
+//static void            simgraph16_set_player_color_scheme    (const int player, const uint8 col1, const uint8 col2);
+//static void            simgraph16_set_light_color            (int color_idx, rgb888_t day_colour, rgb888_t night_colour);
+//static void            simgraph16_set_daynight_level         (int night);
 static scr_coord_val   simgraph16_set_base_raster_width      (scr_coord_val new_raster);
 static int             simgraph16_zoom_factor_up             ();
 static int             simgraph16_zoom_factor_down           ();
@@ -404,9 +328,8 @@ static bool            simgraph16_is_display_init            ();
 static void            simgraph16_exit                       ();
 static void            simgraph16_on_window_resized          (scr_size new_window_size);
 static bool            simgraph16_load_font                  (const char *fname, bool reload);
-static image_id        simgraph16_get_image_count            ();
-static image_id        simgraph16_register_image             (const image_t *image_in);
-static void            simgraph16_free_all_images_above      (image_id above );
+//static image_id        simgraph16_register_image             (const image_t *image_in);
+//static void            simgraph16_free_all_images_above      (image_id above );
 static scr_rect        simgraph16_get_base_image_offset      (image_id image);
 static scr_rect        simgraph16_get_image_offset           (image_id image);
 static void            simgraph16_mark_img_dirty             (image_id image, scr_coord_val xp, scr_coord_val yp);
@@ -418,7 +341,7 @@ static void            simgraph16_set_texture_ptr            (void *);
 static void            simgraph16_set_screen_actual_width    (scr_coord_val w);
 static void            simgraph16_set_screen_height          (scr_coord_val const h);
 static scr_size        simgraph16_get_best_matching_size     (const image_id n, sint16 zoom_percent);
-static void            simgraph16_fit_img_to_width           (const image_id n, sint16 new_w);
+//static void            simgraph16_fit_img_to_width           (const image_id n, sint16 new_w);
 static void            simgraph16_move_scroll_band           (scr_coord_val start_y, scr_coord_val x_offset, scr_coord_val h);
 static void            simgraph16_draw_img_aligned           (const image_id n, scr_rect area, int align, const bool dirty);
 static void            simgraph16_set_image_procs            (bool is_global);
@@ -497,9 +420,9 @@ simgraph_t g_simgraph16 = {
 	/*.pixval_to_rgb               =*/ simgraph16_get_pixval_rgb,
 	/*.rgb_to_pixval               =*/ simgraph16_rgb_to_pixval,
 	/*.env_t_rgb_to_system_colors  =*/ simgraph16_env_t_rgb_to_system_colors,
-	/*.set_player_color_scheme     =*/ simgraph16_set_player_color_scheme,
-	/*.set_light_color             =*/ simgraph16_set_light_color,
-	/*.set_daynight_level          =*/ simgraph16_set_daynight_level,
+	/*.set_player_color_scheme     =*/ imagemanager_t::set_player_color_scheme,
+	/*.set_light_color             =*/ imagemanager_t::set_light_color,
+	/*.set_daynight_level          =*/ imagemanager_t::calc_base_pal_from_night_shift,
 
 	/*.set_base_raster_width       =*/ simgraph16_set_base_raster_width,
 	/*.zoom_factor_up              =*/ simgraph16_zoom_factor_up,
@@ -510,9 +433,9 @@ simgraph_t g_simgraph16 = {
 	/*.exit                        =*/ simgraph16_exit,
 	/*.on_window_resized           =*/ simgraph16_on_window_resized,
 	/*.load_font                   =*/ simgraph16_load_font,
-	/*.get_image_count             =*/ simgraph16_get_image_count,
-	/*.register_image              =*/ simgraph16_register_image,
-	/*.free_all_images_above       =*/ simgraph16_free_all_images_above,
+	/*.get_image_count             =*/ imagemanager_t::get_count,
+	/*.register_image              =*/ imagemanager_t::register_image,
+	/*.free_all_images_above       =*/ imagemanager_t::free_all_images_above,
 	/*.get_base_image_offset       =*/ simgraph16_get_base_image_offset,
 	/*.get_image_offset            =*/ simgraph16_get_image_offset,
 	/*.mark_img_dirty              =*/ simgraph16_mark_img_dirty,
@@ -524,7 +447,7 @@ simgraph_t g_simgraph16 = {
 	/*.set_screen_height           =*/ simgraph16_set_screen_height,
 	/*.set_screen_actual_width     =*/ simgraph16_set_screen_actual_width,
 	/*.get_best_matching_size      =*/ simgraph16_get_best_matching_size,
-	/*.fit_img_to_width            =*/ simgraph16_fit_img_to_width,
+	/*.fit_img_to_width            =*/ imagemanager_t::fit_img_to_width,
 	/*.move_scroll_band            =*/ simgraph16_move_scroll_band,
 	/*.set_image_procs             =*/ simgraph16_set_image_procs,
 	/*.draw_img_aligned            =*/ simgraph16_draw_img_aligned,
@@ -607,20 +530,6 @@ static inline rgb888_t pixval_to_rgb888(PIXVAL colour)
 		uint8(((colour >>  5) & 0x3F) * 0xFF / 0x3F), // G
 		uint8(((colour >>  0) & 0x1F) * 0xFF / 0x1F)  // B
 	};
-#endif
-}
-
-
-PIXVAL pixval_to_rgb343(PIXVAL rgb)
-{
-	//         msb          lsb
-	// rgb555: xrrrrrgggggbbbbb
-	// rgb565: rrrrrggggggbbbbb
-	// rgb343:       rrrggggbbb
-#ifdef RGB555
-	return ((rgb >> 5) & 0x0380) | ((rgb >>  3) & 0x0078) | ((rgb >> 2) & 0x07);
-#else
-	return ((rgb >> 6) & 0x0380) | ((rgb >>  4) & 0x0078) | ((rgb >> 2) & 0x07);
 #endif
 }
 
@@ -1083,47 +992,10 @@ static int simgraph16_zoom_factor_down()
 }
 
 
-static uint8 player_night=0xFF;
-static uint8 player_day=0xFF;
-void activate_player_color(sint8 player_nr, bool daynight)
-{
-	// caches the last settings
-	if(!daynight) {
-		if(player_day!=player_nr) {
-			int i;
-			player_day = player_nr;
-			for(i=0;  i<8;  i++  ) {
-				rgbmap_all_day[0x8000+i] = specialcolormap_all_day[player_offsets[player_day][0]+i];
-				rgbmap_all_day[0x8008+i] = specialcolormap_all_day[player_offsets[player_day][1]+i];
-			}
-		}
-		rgbmap_current = rgbmap_all_day;
-	}
-	else {
-		// changing color table
-		if(player_night!=player_nr) {
-			int i;
-			player_night = player_nr;
-			for(i=0;  i<8;  i++  ) {
-				rgbmap_day_night[0x8000+i] = specialcolormap_day_night[player_offsets[player_night][0]+i];
-				rgbmap_day_night[0x8008+i] = specialcolormap_day_night[player_offsets[player_night][1]+i];
-			}
-		}
-		rgbmap_current = rgbmap_day_night;
-	}
-}
-
-
-static image_id simgraph16_get_image_count()
-{
-	return imagemanager_t::get_count();
-}
-
-
 // get next smallest size when scaling to percent
 static scr_size simgraph16_get_best_matching_size(const image_id n, sint16 zoom_percent)
 {
-	img_t* image = imagemanager_t::get_base_image(n);
+	img_t* image = imagemanager_t::get_base_image_size(n);
 	if (image  &&  image->h > 0) {
 		int new_w = (image->w * zoom_percent + 1) / 100;
 		for (int i = 0; i <= MAX_ZOOM_FACTOR; i++) {
@@ -1136,160 +1008,6 @@ static scr_size simgraph16_get_best_matching_size(const image_id n, sint16 zoom_
 		}
 	}
 	return scr_size(32, 32); // default size
-}
-
-
-
-// force a certain size on a image (for rescaling tool images)
-static void simgraph16_fit_img_to_width(const image_id n, sint16 new_w)
-{
-	imagemanager_t::fit_img_to_width(n, new_w);
-}
-
-
-static void calc_base_pal_from_night_shift(const int night)
-{
-	const int night2 = min(night, 4);
-	const int day = 4 - night2;
-	unsigned int i;
-
-	// constant multiplier 0,66 - dark night  255 will drop to 49, 55 to 10
-	//                     0,7  - dark, but all is visible     61        13
-	//                     0,73                                72        15
-	//                     0,75 - quite bright                 80        17
-	//                     0,8    bright                      104        22
-
-	const double RG_night_multiplier = pow(0.75, night) * ((light_level + 8.0) / 8.0);
-	const double B_night_multiplier  = pow(0.83, night) * ((light_level + 8.0) / 8.0);
-
-	for (i = 0; i < 0x8000; i++) {
-		// (1<<15) this is total no of all possible colors in RGB555)
-		// RGB 555 input
-		int R = (i & 0x7C00) >> 7;
-		int G = (i & 0x03E0) >> 2;
-		int B = (i & 0x001F) << 3;
-		// lines generate all possible colors in 555RGB code - input
-		// however the result is in 888RGB - 8bit per channel
-
-		R = (int)(R * RG_night_multiplier);
-		G = (int)(G * RG_night_multiplier);
-		B = (int)(B * B_night_multiplier);
-
-		rgbmap_day_night[i] = simgraph16_rgb_to_pixval({ (uint8)R, (uint8)G, (uint8)B });
-	}
-
-	// again the same but for transparent colors
-	for (i = 0; i < 0x0400; i++) {
-		// RGB 343 input
-		int R = (i & 0x0380) >> 2;
-		int G = (i & 0x0078) << 1;
-		int B = (i & 0x0007) << 5;
-
-		// lines generate all possible colors in 343RGB code - input
-		// however the result is in 888RGB - 8bit per channel
-		R = (int)(R * RG_night_multiplier);
-		G = (int)(G * RG_night_multiplier);
-		B = (int)(B *  B_night_multiplier);
-
-		PIXVAL color = simgraph16_rgb_to_pixval({ (uint8)R, (uint8)G, (uint8)B });
-		rgbmap_day_night[0x8000 +MAX_PLAYER_COUNT + LIGHT_COUNT + i] = color;
-	}
-
-	// player color map (and used for map display etc.)
-	for (i = 0; i < SPECIAL_COLOR_COUNT; i++) {
-		const int R = (int)(special_pal[i].r * RG_night_multiplier);
-		const int G = (int)(special_pal[i].g * RG_night_multiplier);
-		const int B = (int)(special_pal[i].b *  B_night_multiplier);
-
-		specialcolormap_day_night[i] = simgraph16_rgb_to_pixval({ (uint8)R, (uint8)G, (uint8)B });
-	}
-
-	// special light colors (actually, only non-darkening greys should be used)
-	for(i=0;  i<LIGHT_COUNT;  i++  ) {
-		specialcolormap_day_night[SPECIAL_COLOR_COUNT+i] = simgraph16_rgb_to_pixval( display_day_lights[i] );
-	}
-
-	// init with black for forbidden colors
-	for(i=SPECIAL_COLOR_COUNT+LIGHT_COUNT;  i<256;  i++  ) {
-		specialcolormap_day_night[i] = 0;
-	}
-
-	// default player colors
-	for(i=0;  i<8;  i++  ) {
-		rgbmap_day_night[0x8000+i] = specialcolormap_day_night[player_offsets[0][0]+i];
-		rgbmap_day_night[0x8008+i] = specialcolormap_day_night[player_offsets[0][1]+i];
-	}
-	player_night = 0;
-
-	// Lights
-	for (i = 0; i < LIGHT_COUNT; i++) {
-		const int day_R = display_day_lights[i].r;
-		const int day_G = display_day_lights[i].g;
-		const int day_B = display_day_lights[i].b;
-
-		const int night_R = display_night_lights[i].r;
-		const int night_G = display_night_lights[i].g;
-		const int night_B = display_night_lights[i].b;
-
-		const int R = (day_R * day + night_R * night2) >> 2;
-		const int G = (day_G * day + night_G * night2) >> 2;
-		const int B = (day_B * day + night_B * night2) >> 2;
-
-		PIXVAL color = simgraph16_rgb_to_pixval({ (uint8)max(R,0), (uint8)max(G,0), (uint8)max(B,0) });
-		rgbmap_day_night[0x8000 + MAX_PLAYER_COUNT + i] = color;
-	}
-
-	// convert to RGB xxx
-	imagemanager_t::recode();
-}
-
-
-static void simgraph16_set_daynight_level(int night)
-{
-	if(  night != night_shift  ) {
-		night_shift = night;
-		calc_base_pal_from_night_shift(night);
-		simgraph16_mark_screen_dirty();
-	}
-}
-
-
-// set first and second company color for player
-static void simgraph16_set_player_color_scheme(const int player, const uint8 col1, const uint8 col2)
-{
-	if(player_offsets[player][0]!=col1  ||  player_offsets[player][1]!=col2) {
-		// set new player colors
-		player_offsets[player][0] = col1;
-		player_offsets[player][1] = col2;
-
-		if(player==player_day  ||  player==player_night) {
-			// and recalculate map (and save it)
-			calc_base_pal_from_night_shift(0);
-			memcpy(rgbmap_all_day, rgbmap_day_night, RGBMAPSIZE * sizeof(PIXVAL));
-			if(night_shift!=0) {
-				calc_base_pal_from_night_shift(night_shift);
-			}
-			// calc_base_pal_from_night_shift resets player_night to 0
-			player_day = player_night;
-		}
-
-		imagemanager_t::recode();
-		simgraph16_mark_screen_dirty();
-	}
-}
-
-
-static image_id simgraph16_register_image(const image_t *image_in)
-{
-	return imagemanager_t::register_image(image_in);
-}
-
-
-// delete all images above a certain number ...
-// (mostly needed when changing climate zones)
-static void simgraph16_free_all_images_above( image_id above )
-{
-	imagemanager_t::free_all_images_above(above);
 }
 
 
@@ -1313,7 +1031,7 @@ static scr_rect simgraph16_get_image_offset(image_id image)
 // query un-zoomed offsets
 static scr_rect simgraph16_get_base_image_offset(image_id image)
 {
-	if (img_t* img = imagemanager_t::get_base_image(image)) {
+	if (img_t* img = imagemanager_t::get_base_image_size(image)) {
 		return scr_rect{
 			img->x,
 			img->y,
@@ -1356,147 +1074,17 @@ static inline void colorpixcopy_screen(PIXVAL* dest, const PIXVAL* src, const PI
 		// a semi-transparent pixel
 		uint16 aux   = *src++ - 0x8020;
 		uint16 alpha = (aux % 31) + 1;
-
-		*dest = colors_blend_alpha32(*dest, rgbmap_day_night[0x8000 + aux / 31], alpha);
+		// the transparent colors do not darken, since they darken an already dark landscape => does not matte which colormaps
+		*dest = colors_blend_alpha32(*dest, rgbmap_current[0x8000 + aux / 31], alpha);
 		dest++;
 	}
 }
 
 
 /**
- * Copy pixel from STORED space, replace player color.
- *
- * The source is original image data, so the historical stored encoding applies
- * and classifying a pixel by its value is part of that encoding, not an
- * assumption about screen colours.
- */
-static inline void colorpixcopy_stored(PIXVAL* dest, const STORED_PIXVAL* src, const STORED_PIXVAL* const end)
-{
-	if (*src < 0x8020) {
-		while (src < end) {
-			*dest++ = rgbmap_current[*src++];
-		}
-	}
-	else {
-		while (src < end) {
-			// a semi-transparent pixel
-			uint16 aux   = *src++ - 0x8020;
-			uint16 alpha = (aux % 31) + 1;
-
-			*dest = colors_blend_alpha32(*dest, rgbmap_day_night[0x8000 + aux / 31], alpha);
-			dest++;
-		}
-	}
-}
-
-
-/**
- * As colorpixcopy_stored(), but resolving semi-transparent pixels against the
- * all-day table. Also STORED space.
- */
-static inline void colorpixcopydaytime_stored(PIXVAL* dest, const STORED_PIXVAL* src, const STORED_PIXVAL* const end)
-{
-	if (*src < 0x8020) {
-		while (src < end) {
-			*dest++ = rgbmap_current[*src++];
-		}
-	}
-	else {
-		while (src < end-1) {
-			// a semi-transparent pixel
-			uint16 aux   = *src++;
-			aux -= 0x8020u;
-			uint16 alpha = (aux % 31) + 1;
-
-			*dest = colors_blend_alpha32(*dest, rgbmap_all_day[0x8000 + aux / 31], alpha);
-			dest++;
-		}
-	}
-}
-
-
-/**
- * templated pixel copy routines
- * to be used in display_img_pc
- */
-enum pixcopy_routines {
-	plain = 0,    /// simply copies the pixels
-	colored = 1,  /// replaces player colors
-	daytime = 2   /// use daytime color lookup for transparent pixels
-};
-
-
-/**
- * Which source space each routine reads.
- *
- * plain draws from a recoded screen cache; colored and daytime draw from the
- * original stored image data. Keeping that in the type is what stops the two
- * being confused once a screen pixel is no longer the same width as a stored
- * one.
- */
-template<pixcopy_routines copyroutine> struct pixcopy_source_t;
-template<> struct pixcopy_source_t<plain>   { typedef PIXVAL        type; };
-template<> struct pixcopy_source_t<colored> { typedef STORED_PIXVAL type; };
-template<> struct pixcopy_source_t<daytime> { typedef STORED_PIXVAL type; };
-
-template<pixcopy_routines copyroutine>
-using pixcopy_src = typename pixcopy_source_t<copyroutine>::type;
-
-
-template<pixcopy_routines copyroutine> void templated_pixcopy(PIXVAL *dest, const pixcopy_src<copyroutine> *src, const pixcopy_src<copyroutine> * const end);
-
-
-template<> void templated_pixcopy<plain>(PIXVAL *dest, const PIXVAL *src, const PIXVAL * const end)
-{
-	pixcopy(dest, src, end);
-}
-
-
-template<> void templated_pixcopy<colored>(PIXVAL* dest, const STORED_PIXVAL* src, const STORED_PIXVAL* const end)
-{
-	colorpixcopy_stored(dest, src, end);
-}
-
-
-template<> void templated_pixcopy<daytime>(PIXVAL* dest, const STORED_PIXVAL* src, const STORED_PIXVAL* const end)
-{
-	colorpixcopydaytime_stored(dest, src, end);
-}
-
-
-/**
- * The semi-transparent run of the same routine.
- *
- * daytime deliberately maps to the day/night stored variant rather than the
- * all-day one: that is what the historical code did for alpha runs, and this
- * cut preserves it rather than correcting it.
- */
-template<pixcopy_routines copyroutine> void templated_alphacopy(PIXVAL *dest, const pixcopy_src<copyroutine> *src, const pixcopy_src<copyroutine> * const end);
-
-
-template<> void templated_alphacopy<plain>(PIXVAL *dest, const PIXVAL *src, const PIXVAL * const end)
-{
-	colorpixcopy_screen(dest, src, end);
-}
-
-
-template<> void templated_alphacopy<colored>(PIXVAL* dest, const STORED_PIXVAL* src, const STORED_PIXVAL* const end)
-{
-	colorpixcopy_stored(dest, src, end);
-}
-
-
-template<> void templated_alphacopy<daytime>(PIXVAL* dest, const STORED_PIXVAL* src, const STORED_PIXVAL* const end)
-{
-	colorpixcopy_stored(dest, src, end);
-}
-
-
-/**
  * draws image with clipping along arbitrary lines
  */
-template<pixcopy_routines copyroutine>
-static void display_img_pc(scr_coord_val h, const scr_coord_val xp, const scr_coord_val yp, const pixcopy_src<copyroutine> *sp  CLIP_NUM_DEF)
+static void display_img_pc(scr_coord_val h, const scr_coord_val xp, const scr_coord_val yp, PIXVAL *sp CLIP_NUM_DEF)
 {
 	if(  h > 0  ) {
 		PIXVAL *tp = textur + yp * disp_width;
@@ -1526,10 +1114,10 @@ static void display_img_pc(scr_coord_val h, const scr_coord_val xp, const scr_co
 					const int left = (xpos >= xmin ? 0 : xmin - xpos);
 					const int len  = (xmax - xpos >= runlen ? runlen : xmax - xpos);
 					if(  !has_alpha  ) {
-						templated_pixcopy<copyroutine>(tp + xpos + left, sp + left, sp + len);
+						pixcopy(tp + xpos + left, sp + left, sp + len);
 					}
 					else {
-						templated_alphacopy<copyroutine>(tp + xpos + left, sp + left, sp + len);
+						colorpixcopy_screen(tp + xpos + left, sp + left, sp + len);
 					}
 				}
 
@@ -1665,36 +1253,6 @@ static void display_img_nc(scr_coord_val h, const scr_coord_val xp, const scr_co
 }
 
 
-// only used for GUI
-static void simgraph16_draw_img_aligned( const image_id n, scr_rect area, int align, const bool dirty)
-{
-    if(  img_t *image = imagemanager_t::get_image_size(n)  ) {
-		scr_coord_val x,y;
-
-		// align the image horizontally
-		x = area.x;
-		if(  (align & ALIGN_RIGHT) == ALIGN_CENTER_H  ) {
-			x -= image->x;
-			x += (area.w-image->w)/2;
-		}
-		else if(  (align & ALIGN_RIGHT) == ALIGN_RIGHT  ) {
-			x = area.get_right() - image->x - image->w;
-		}
-
-		// align the image vertically
-		y = area.y;
-		if(  (align & ALIGN_BOTTOM) == ALIGN_CENTER_V  ) {
-			y -= image->y;
-			y += (area.h-image->h)/2;
-		}
-		else if(  (align & ALIGN_BOTTOM) == ALIGN_BOTTOM  ) {
-			y = area.get_bottom() - image->y - image->h;
-		}
-
-		simgraph16_draw_base_img( n, x, y, 0, false, dirty  CLIP_NUM_DEFAULT);
-	}
-}
-
 static void simgraph16_draw_img_aux(img_t* image, scr_coord_val xp, scr_coord_val yp, const bool dirty  CLIP_NUM_DEF)
 {
 	PIXVAL* sp = image->data;
@@ -1747,7 +1305,7 @@ static void simgraph16_draw_img_aux(img_t* image, scr_coord_val xp, scr_coord_va
 
 		// clipping at poly lines?
 		if(  CR.number_of_clips > 0  ) {
-				display_img_pc<plain>( h, xp, yp, sp  CLIP_NUM_PAR );
+				display_img_pc( h, xp, yp, sp  CLIP_NUM_PAR );
 				// since height may be reduced, start marking here
 				if(  dirty  ) {
 					simgraph16_mark_rect_dirty_clip( xp, yp, xp + w - 1, yp + h - 1  CLIP_NUM_PAR );
@@ -1774,6 +1332,36 @@ static void simgraph16_draw_img_aux(img_t* image, scr_coord_val xp, scr_coord_va
 }
 
 
+// only used for GUI
+static void simgraph16_draw_img_aligned(const image_id n, scr_rect area, int align, const bool dirty)
+{
+	if (img_t* image = imagemanager_t::get_base_image(n, 0)) {
+		scr_coord_val x, y;
+
+		// align the image horizontally
+		x = area.x;
+		if ((align & ALIGN_RIGHT) == ALIGN_CENTER_H) {
+			x -= image->x;
+			x += (area.w - image->w) / 2;
+		}
+		else if ((align & ALIGN_RIGHT) == ALIGN_RIGHT) {
+			x = area.get_right() - image->x - image->w;
+		}
+
+		// align the image vertically
+		y = area.y;
+		if ((align & ALIGN_BOTTOM) == ALIGN_CENTER_V) {
+			y -= image->y;
+			y += (area.h - image->h) / 2;
+		}
+		else if ((align & ALIGN_BOTTOM) == ALIGN_BOTTOM) {
+			y = area.get_bottom() - image->y - image->h;
+		}
+
+		simgraph16_draw_img_aux(image, x, y, dirty  CLIP_NUM_DEFAULT);
+	}
+}
+
 /**
  * Draw image with vertical clipping (quickly) and horizontal (slowly)
  */
@@ -1787,27 +1375,27 @@ static void simgraph16_draw_img_aux(const image_id n, scr_coord_val xp, scr_coor
 // local helper function for tiles buttons
 static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_rect row, FLAGGED_PIXVAL)
 {
-	img_t* img1 = imagemanager_t::get_image_size(i1);
+	img_t* img1 = imagemanager_t::get_base_image(i1,0);
 	if(  img1  ) {
 		scr_coord_val w = img1->w;
-		simgraph16_draw_img_aux( i1, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+		simgraph16_draw_img_aux(img1, row.x, row.y, true CLIP_NUM_DEFAULT);
 		row.x += w;
 		row.w -= w;
 	}
 	// right
-	img_t* img3 = imagemanager_t::get_image_size(i3);
+	img_t* img3 = imagemanager_t::get_base_image(i3,0);
 	if(  img3  ) {
 		scr_coord_val w = img3->w;
-		simgraph16_draw_base_img( i3, row.get_right()-w, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+		simgraph16_draw_img_aux( img3, row.get_right()-w, row.y, true CLIP_NUM_DEFAULT);
 		row.w -= w;
 	}
 	// middle
-	img_t* img2 = imagemanager_t::get_image_size(i2);
+	img_t* img2 = imagemanager_t::get_base_image(i2,0);
 	if(  img2  ) {
 		scr_coord_val w = img2->w;
 		// tile it wide
 		while(  w <= row.w  ) {
-			simgraph16_draw_base_img( i2, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+			simgraph16_draw_img_aux( img2, row.x, row.y, true CLIP_NUM_DEFAULT);
 			row.x += w;
 			row.w -= w;
 		}
@@ -1815,7 +1403,7 @@ static void display_three_image_row( image_id i1, image_id i2, image_id i3, scr_
 		if(  row.w > 0  ) {
 			clip_dimension const cl = simgraph16_get_clip_rect(CLIP_NUM_DEFAULT_VALUE);
 			simgraph16_set_clip_rect( cl.x, cl.y, max(0,min(row.get_right(),cl.xx)-cl.x), cl.h CLIP_NUM_DEFAULT, false);
-			simgraph16_draw_base_img( i2, row.x, row.y, 0, false, true  CLIP_NUM_DEFAULT);
+			simgraph16_draw_img_aux( img2, row.x, row.y, true CLIP_NUM_DEFAULT);
 			simgraph16_set_clip_rect(cl.x, cl.y, cl.w, cl.h CLIP_NUM_DEFAULT, false);
 		}
 	}
@@ -1901,7 +1489,7 @@ static void simgraph16_draw_stretch_map(const stretch_map_t &imag, scr_rect area
 
 static void display_three_blend_row( image_id i1, image_id i2, image_id i3, scr_rect row, FLAGGED_PIXVAL color )
 {
-	img_t* img1 = imagemanager_t::get_image(i1, 0);
+	img_t* img1 = imagemanager_t::get_base_image(i1, 0);
 	if (img1) {
 		scr_coord_val w = img1->w;
 		simgraph16_draw_rezoomed_img_blend(i1, row.x, row.y, 0, color, false, true CLIPNUM_IGNORE);
@@ -1944,91 +1532,12 @@ static void simgraph16_draw_stretch_map_blend(const stretch_map_t &imag, scr_rec
 
 
 /**
- * Draw Image, replace player color,
- * assumes height is ok and valid data are calculated.
- * color replacement needs the original data => sp points to non-cached data
- */
-static void display_color_img_wc(const STORED_PIXVAL* sp, scr_coord_val x, scr_coord_val y, scr_coord_val h  CLIP_NUM_DEF)
-{
-	PIXVAL* tp = textur + y * disp_width;
-
-	do { // line decoder
-		int xpos = x;
-
-		// Display image
-
-		uint16 runlen = *sp++;
-
-		do {
-			// we start with a clear run
-			xpos += (runlen & ~TRANSPARENT_RUN);
-
-			// now get colored pixels
-			runlen = (*sp++) & ~TRANSPARENT_RUN; // we recode anyway, so no need to do it explicitely
-
-			// something to display?
-			if (xpos + runlen > CR.clip_rect.x && xpos < CR.clip_rect.xx) {
-				const int left = (xpos >= CR.clip_rect.x ? 0 : CR.clip_rect.x - xpos);
-				const int len = (CR.clip_rect.xx - xpos > runlen ? runlen : CR.clip_rect.xx - xpos);
-
-				colorpixcopy_stored(tp + xpos + left, sp + left, sp + len);
-			}
-
-			sp += runlen;
-			xpos += runlen;
-		} while ((runlen = *sp++));
-
-		tp += disp_width;
-	} while (--h);
-}
-
-
-/**
- * Draw Image, replace player color, as above, but uses daytime colors for transparent pixels
- */
-static void display_color_img_wc_daytime(const STORED_PIXVAL* sp, scr_coord_val x, scr_coord_val y, scr_coord_val h  CLIP_NUM_DEF)
-{
-	PIXVAL* tp = textur + y * disp_width;
-
-	do { // line decoder
-		int xpos = x;
-
-		// Display image
-
-		uint16 runlen = *sp++;
-
-		do {
-			// we start with a clear run
-			xpos += (runlen & ~TRANSPARENT_RUN);
-
-			// now get colored pixels
-			runlen = (*sp++) & ~TRANSPARENT_RUN; // we recode anyway, so no need to do it explicitely
-
-			// something to display?
-			if (xpos + runlen > CR.clip_rect.x && xpos < CR.clip_rect.xx) {
-				const int left = (xpos >= CR.clip_rect.x ? 0 : CR.clip_rect.x - xpos);
-				const int len = (CR.clip_rect.xx - xpos > runlen ? runlen : CR.clip_rect.xx - xpos);
-
-				colorpixcopydaytime_stored(tp + xpos + left, sp + left, sp + len);
-			}
-
-			sp += runlen;
-			xpos += runlen;
-		} while ((runlen = *sp++));
-
-		tp += disp_width;
-	} while (--h);
-}
-
-
-/**
  * Draw Image, replaced player color
  * Alway zoomed images, always daynight
  */
-void simgraph16_draw_color_img(const image_id n, scr_coord_val xp, scr_coord_val yp, sint8 player_nr, const bool daynight, const bool dirty  CLIP_NUM_DEF)
+void simgraph16_draw_color_img(const image_id n, scr_coord_val xp, scr_coord_val yp, sint8 player_nr, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
     if(  img_t *image = imagemanager_t::get_image(n,player_nr)) {
-		assert(daynight || night_shift == 0);
 		simgraph16_draw_img_aux( image, xp, yp, dirty CLIP_NUM_PAR);
 	}
 }
@@ -2039,63 +1548,9 @@ void simgraph16_draw_color_img(const image_id n, scr_coord_val xp, scr_coord_val
  */
 static void simgraph16_draw_base_img(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
-	if(  g_simgraph16.tile_raster_width == g_simgraph16.base_tile_raster_width  &&  night_shift == 0) {
-		// same size => use standard routine
-		simgraph16_draw_color_img( n, xp, yp, player_nr, true, dirty CLIP_NUM_PAR);
+	if(img_t* image = imagemanager_t::get_base_image(n,0)) {
+		simgraph16_draw_img_aux(image, xp, yp, dirty CLIP_NUM_PAR);
 	}
-	else if(img_t* image = imagemanager_t::get_base_image(n)) {
-		// now test if visible and clipping needed
-		const scr_coord_val x = image->x + xp;
-		      scr_coord_val y = image->y + yp;
-		const scr_coord_val w = image->w;
-		      scr_coord_val h = image->h;
-
-		if(  h <= 0  ||  x >= CR.clip_rect.xx  ||  y >= CR.clip_rect.yy  ||  x + w <= CR.clip_rect.x  ||  y + h <= CR.clip_rect.y  ) {
-			// not visible => we are done
-			// happens quite often ...
-			return;
-		}
-
-		if (dirty) {
-			simgraph16_mark_rect_dirty_wc(x, y, x + w - 1, y + h - 1);
-		}
-
-		// colors for 2nd company color
-		if(player_nr>=0) {
-			activate_player_color( player_nr, false );
-		}
-		else {
-			// no player
-			activate_player_color( 0, false );
-		}
-
-		// color replacement needs the original data => sp points to non-cached data
-		const STORED_PIXVAL *sp = image->data;
-
-		// clip top/bottom
-		scr_coord_val yoff = clip_wh( &y, &h, CR.clip_rect.y, CR.clip_rect.yy );
-		if(  h > 0  ) { // clipping may have reduced it
-			// clip top
-			while(  yoff  ) {
-				yoff--;
-				do {
-					// clear run + colored run + next clear run
-					sp++;
-					sp += (*sp) & (~TRANSPARENT_RUN);
-					sp++;
-				} while (*sp);
-				sp++;
-			}
-			// clipping at poly lines?
-			if(  CR.number_of_clips > 0  ) {
-				false ? display_img_pc<colored>(h, x, y, sp  CLIP_NUM_PAR) : display_img_pc<daytime>(h, x, y, sp  CLIP_NUM_PAR);
-			}
-			else {
-				false ? display_color_img_wc(sp, x, y, h  CLIP_NUM_PAR) : display_color_img_wc_daytime(sp, x, y, h  CLIP_NUM_PAR);
-			}
-		}
-
-	} // number ok
 }
 
 inline PIXVAL colors_blend25(PIXVAL background, PIXVAL foreground) { return rgb_shr1(background) + rgb_shr2(background) + rgb_shr2(foreground); }
@@ -2155,17 +1610,6 @@ template<class F> void pix_blend_tpl(PIXVAL *dest, const PIXVAL *src, const PIXV
 	}
 }
 
-// the following 6 functions are for display_base_img_blend()
-template<class F> void pix_blend_recode_tpl(PIXVAL *dest, const PIXVAL *src, const PIXVAL , const PIXVAL len)
-{
-	const PIXVAL *const end = dest + len;
-	while (dest < end) {
-		*dest = F::blend(*dest, rgbmap_current[*src]);
-		dest++;
-		src++;
-	}
-}
-
 template<class F> void pix_outline_tpl(PIXVAL *dest, const PIXVAL *, const PIXVAL colour, const PIXVAL len)
 {
 	const PIXVAL *const end = dest + len;
@@ -2180,11 +1624,6 @@ static blend_proc blend[3] = {
 	pix_blend_tpl<blend25_t>,
 	pix_blend_tpl<blend50_t>,
 	pix_blend_tpl<blend75_t> };
-
-static blend_proc blend_recode[3] = {
-	pix_blend_recode_tpl<blend25_t>,
-	pix_blend_recode_tpl<blend50_t>,
-	pix_blend_recode_tpl<blend75_t>};
 
 static blend_proc outline[3] = {
 	pix_outline_tpl<blend25_t>,
@@ -2294,9 +1733,7 @@ static PIXVAL get_alpha_mask(const unsigned alpha_flags)
 }
 
 
-typedef void (*alpha_proc)(PIXVAL *dest, const PIXVAL *src, const PIXVAL *alphamap, const PIXVAL alpha_mask, const PIXVAL colour, const PIXVAL len);
-
-static void alpha(PIXVAL *dest, const PIXVAL *src, const PIXVAL *alphamap, const PIXVAL alpha_mask, const PIXVAL , const PIXVAL len)
+inline static void alpha(PIXVAL *dest, const PIXVAL *src, const PIXVAL *alphamap, const PIXVAL alpha_mask, const PIXVAL , const PIXVAL len)
 {
 	const PIXVAL *const end = dest + len;
 
@@ -2322,33 +1759,7 @@ static void alpha(PIXVAL *dest, const PIXVAL *src, const PIXVAL *alphamap, const
 }
 
 
-static void alpha_recode(PIXVAL *dest, const PIXVAL *src, const PIXVAL *alphamap, const PIXVAL alpha_mask, const PIXVAL , const PIXVAL len)
-{
-	const PIXVAL *const end = dest + len;
-
-	while(  dest < end  ) {
-		// read mask components - always 15bpp
-		uint16 masked = *alphamap & alpha_mask;
-		uint16 alpha_value = (masked & 0x1f) + ((masked >> 5) & 0x1f) + ((masked >> 10) & 0x1f);
-
-		if(  alpha_value > 30  ) {
-			// opaque, just copy source
-			*dest = rgbmap_current[*src];
-		}
-		else if(  alpha_value > 0  ) {
-			alpha_value = alpha_value > 15 ? alpha_value + 1 : alpha_value;
-
-			*dest = colors_blend_alpha32(*dest, rgbmap_current[*src], alpha_value);
-		}
-
-		dest++;
-		src++;
-		alphamap++;
-	}
-}
-
-
-static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const scr_coord_val yp, const PIXVAL *sp, const PIXVAL *alphamap, const PIXVAL alpha_mask, int colour, alpha_proc p  CLIP_NUM_DEF )
+static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const scr_coord_val yp, const PIXVAL *sp, const PIXVAL *alphamap, const PIXVAL alpha_mask, int colour CLIP_NUM_DEF )
 {
 	if(  h > 0  ) {
 		PIXVAL *tp = textur + yp * disp_width;
@@ -2372,7 +1783,7 @@ static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const 
 				if(  xpos + runlen > CR.clip_rect.x  &&  xpos < CR.clip_rect.xx  ) {
 					const int left = (xpos >= CR.clip_rect.x ? 0 : CR.clip_rect.x - xpos);
 					const int len  = (CR.clip_rect.xx - xpos >= runlen ? runlen : CR.clip_rect.xx - xpos);
-					p( tp + xpos + left, sp + left, alphamap + left, alpha_mask, colour, len - left );
+					alpha( tp + xpos + left, sp + left, alphamap + left, alpha_mask, colour, len - left );
 				}
 
 				sp += runlen;
@@ -2388,7 +1799,7 @@ static void display_img_alpha_wc(scr_coord_val h, const scr_coord_val xp, const 
 
 
 /**
- * draws the transparent outline of an image
+ * draws the transparent outline of an image in the current size
  */
 static void simgraph16_draw_rezoomed_img_blend(const image_id n, scr_coord_val xp, scr_coord_val yp, const signed char /*player_nr*/, const FLAGGED_PIXVAL color_index, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
@@ -2518,20 +1929,20 @@ static void simgraph16_draw_rezoomed_img_alpha(const image_id n, const image_id 
 			if(  dirty  ) {
 				simgraph16_mark_rect_dirty_wc( xp, yp, xp + w - 1, yp + h - 1 );
 			}
-			display_img_alpha_wc( h, xp, yp, sp, alphamap, get_alpha_mask(alpha_flags), color, alpha  CLIP_NUM_PAR );
+			display_img_alpha_wc( h, xp, yp, sp, alphamap, get_alpha_mask(alpha_flags), color CLIP_NUM_PAR );
 		}
 	}
 }
 
 
 // For blending or outlining unzoomed image. Adapted from display_base_img() and display_unzoomed_img_blend()
-static void simgraph16_draw_base_img_blend(const image_id n, scr_coord_val xp, scr_coord_val yp, const signed char player_nr, const FLAGGED_PIXVAL color_index, const bool daynight, const bool dirty  CLIP_NUM_DEF)
+static void simgraph16_draw_base_img_blend(const image_id n, scr_coord_val xp, scr_coord_val yp, const sint8 player_nr, const FLAGGED_PIXVAL color_index, const bool daynight, const bool dirty  CLIP_NUM_DEF)
 {
 	if(  g_simgraph16.tile_raster_width == g_simgraph16.base_tile_raster_width  ) {
 		// same size => use standard routine
-		simgraph16_draw_rezoomed_img_blend( n, xp, yp, player_nr, color_index, daynight, dirty  CLIP_NUM_PAR );
+		simgraph16_draw_rezoomed_img_blend( n, xp, yp, player_nr, color_index, daynight, dirty CLIP_NUM_PAR );
 	}
-	else if (img_t* image = imagemanager_t::get_base_image(n)) {
+	else if (img_t* image = imagemanager_t::get_base_image(n, player_nr)) {
 		// now test if visible and clipping needed
 		scr_coord_val x = image->x + xp;
 		scr_coord_val y = image->y + yp;
@@ -2573,19 +1984,7 @@ static void simgraph16_draw_base_img_blend(const image_id n, scr_coord_val xp, s
 		{
 			const PIXVAL color = get_flagged_colour( color_index );
 			const uint8 level = get_transparency_level( color_index );
-			blend_proc pix_blend = has_outline_flag( color_index ) ? outline[ level - 1 ] : blend_recode[ level - 1 ];
-
-			// recode is needed only for blending
-			if(  !has_outline_flag( color_index )  ) {
-				// colors for 2nd company color
-				if(player_nr>=0) {
-					activate_player_color( player_nr, daynight );
-				}
-				else {
-					// no player
-					activate_player_color( 0, daynight );
-				}
-			}
+			blend_proc pix_blend = has_outline_flag( color_index ) ? outline[ level - 1 ] : blend[ level - 1 ];
 
 			if(  dirty  ) {
 				simgraph16_mark_rect_dirty_wc( x, y, x + w - 1, y + h - 1 );
@@ -2602,7 +2001,7 @@ static void simgraph16_draw_base_img_alpha(const image_id n, const image_id alph
 		// same size => use standard routine
 		simgraph16_draw_rezoomed_img_alpha( n, alpha_n, alpha_flags, xp, yp, player_nr, color_index, daynight, dirty  CLIP_NUM_PAR );
 	}
-	else if (img_t* image = imagemanager_t::get_base_image(n)) {
+	else if (img_t* image = imagemanager_t::get_base_image(n, player_nr)) {
 		// now test if visible and clipping needed
 		scr_coord_val x = image->x + xp;
 		scr_coord_val y = image->y + yp;
@@ -2615,7 +2014,7 @@ static void simgraph16_draw_base_img_alpha(const image_id n, const image_id alph
 		}
 
 		const STORED_PIXVAL *sp = image->data;
-		img_t* alpha_image = imagemanager_t::get_base_image(n);
+		img_t* alpha_image = imagemanager_t::get_base_image(n,0);
 		const STORED_PIXVAL *alphamap = alpha_image->data;
 
 		// must the height be reduced?
@@ -2652,23 +2051,10 @@ static void simgraph16_draw_base_img_alpha(const image_id n, const image_id alph
 		// new block for new variables
 		{
 			const PIXVAL color = get_flagged_colour( color_index );
-
-			// recode is needed only for blending
-			if(  !has_outline_flag( color_index )  ) {
-				// colors for 2nd company color
-				if(  player_nr >= 0  ) {
-					activate_player_color( player_nr, daynight );
-				}
-				else {
-					// no player
-					activate_player_color( 0, daynight );
-				}
-			}
-
 			if(  dirty  ) {
 				simgraph16_mark_rect_dirty_wc( x, y, x + w - 1, y + h - 1 );
 			}
-			display_img_alpha_wc( h, x, y, sp, alphamap, get_alpha_mask(alpha_flags), color, alpha_recode  CLIP_NUM_PAR );
+			display_img_alpha_wc( h, x, y, sp, alphamap, get_alpha_mask(alpha_flags), color CLIP_NUM_PAR );
 		}
 	} // number ok
 }
@@ -3928,19 +3314,7 @@ static bool simgraph16_init(scr_size window_size, sint16 full_screen)
 	simgraph16_mark_screen_dirty();
 	MEMZERON( tile_dirty_old, tile_buffer_length );
 
-	// init player colors
-	for( int i = 0;  i < MAX_PLAYER_COUNT;  i++  ) {
-		player_offsets[i][0] = i*8;
-		player_offsets[i][1] = i*8+24;
-	}
-
 	simgraph16_set_clip_rect(0, 0, disp_width, disp_height CLIP_NUM_DEFAULT, false);
-
-	// Calculate daylight rgbmap and save it for unshaded tile drawing
-	player_day = 0;
-	simgraph16_set_daynight_level(0);
-	memcpy(specialcolormap_all_day, specialcolormap_day_night, 256 * sizeof(PIXVAL));
-	memcpy(rgbmap_all_day, rgbmap_day_night, RGBMAPSIZE * sizeof(PIXVAL));
 
 	return true;
 }
@@ -4051,9 +3425,3 @@ static void simgraph16_set_image_procs(bool is_global)
 	}
 }
 
-
-void simgraph16_set_light_color(int light_idx, rgb888_t day_colour, rgb888_t night_colour)
-{
-	display_day_lights[light_idx]   = day_colour;
-	display_night_lights[light_idx] = night_colour;
-}
