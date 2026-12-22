@@ -390,9 +390,10 @@ bool nwc_chat_t::execute (karte_t* welt)
 
 		DBG_MESSAGE("nwc_chat_t::execute", "server, client id: %d", client_id);
 
-		// Clients can only send messages as companies they have unlocked
-		if (  player_nr < PLAYER_UNOWNED  &&  !socket_list_t::get_client( client_id ).is_player_unlocked( player_nr )  ) {
-			dbg->warning("nwc_chat_t::execute", "attempt to send message as locked company by client %d, redirecting to PLAYER_UNOWNED", client_id);
+		// Clients can only send messages as companies they have unlocked.
+		// Joining unlocks the slots without a company too, so check that the company exists.
+		if (  player_nr < PLAYER_UNOWNED  &&  (!socket_list_t::get_client( client_id ).is_player_unlocked( player_nr )  ||  !welt->get_player( player_nr ))  ) {
+			dbg->warning("nwc_chat_t::execute", "attempt to send message as locked or missing company by client %d, redirecting to PLAYER_UNOWNED", client_id);
 			player_nr = PLAYER_UNOWNED;
 		}
 

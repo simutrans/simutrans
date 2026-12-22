@@ -27,6 +27,7 @@ HEADER_SIZE = 6
 
 # Mirrors network_command_id in src/simutrans/network/network_cmd.h.
 NWC_GAMEINFO     = 1
+NWC_CHAT         = 3
 NWC_JOIN         = 4
 NWC_SYNC         = 5
 NWC_GAME         = 6
@@ -40,6 +41,7 @@ NWC_STEP         = 16
 
 _PACKET_NAMES = {
     NWC_GAMEINFO: "NWC_GAMEINFO",
+    NWC_CHAT: "NWC_CHAT",
     NWC_JOIN: "NWC_JOIN",
     NWC_SYNC: "NWC_SYNC",
     NWC_GAME: "NWC_GAME",
@@ -291,6 +293,32 @@ def assert_heartbeat(srv: "Server", pkt: bytes,
             "heartbeat seen but server failed to accept a new "
             "connection after; stderr tail:\n" + srv.read_stderr_tail()
         )
+
+
+def join(sock: socket.socket, nickname: bytes = b"test") -> int:
+    """Join as a client does and return the client id.  The client is
+    playing once the server sends NWC_AUTH_PLAYER, after the savegame."""
+    body = struct.pack("<I", 0)                              # network_command_t
+    body += struct.pack("<H", len(nickname)) + nickname      # nwc_nick_t
+    body += struct.pack("<IB", 0, 0)                         # nwc_join_t
+    sock.sendall(pack_header(NWC_JOIN, body))
+    client_id = None
+    while True:
+        head = recv_exact(sock, HEADER_SIZE, timeout=10.0)
+        if len(head) < HEADER_SIZE:
+            raise AssertionError(f"join ended early (client_id={client_id})")
+        size, _, pkt_id = unpack_header(head)
+        body = recv_exact(sock, size - HEADER_SIZE, timeout=10.0)
+        if pkt_id == NWC_JOIN:
+            nick_len = struct.unpack_from("<H", body, 4)[0]
+            client_id, answer = struct.unpack_from("<IB", body, 6 + nick_len)
+            if not answer:
+                raise AssertionError("server refused the join")
+        elif pkt_id == NWC_GAME:
+            # nwc_game_t: our_client_id, len; the savegame follows raw
+            recv_exact(sock, struct.unpack_from("<I", body, 4)[0], timeout=10.0)
+        elif pkt_id == NWC_AUTH_PLAYER:
+            return client_id
 
 
 def map_counter(srv: "Server") -> int:
