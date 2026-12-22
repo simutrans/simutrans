@@ -16,6 +16,7 @@ from .test_auth_player import build as build_auth
 
 
 # src/simutrans/tool/simmenu.h
+TOOL_CHANGE_LINE = 25 | 0x2000  # | SIMPLE_TOOL
 TOOL_RENAME = 31 | 0x2000  # | SIMPLE_TOOL
 
 
@@ -82,3 +83,15 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
             player_nr=0,
             default_param=b"c1024,x",
         ))
+
+    def test_schedule_with_too_many_stops_is_refused(self):
+        """A schedule holds at most 254 stops."""
+        stops = b"5,5,0,0,0|" * 300
+        wire.assert_survives_run(
+            self.srv,
+            build_auth(player_nr=0),
+            build(our_client_id=0, exec_flag=False, player_nr=0,
+                  map_counter=wire.map_counter(self.srv),
+                  tool_id=TOOL_CHANGE_LINE,
+                  default_param=b"c,0,1,0,0|1|" + stops))
+        self.assertIn("too many entries!", self.srv.log())

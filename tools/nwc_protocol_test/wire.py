@@ -94,6 +94,7 @@ class Server:
         self.port = port if port is not None else _free_port()
         self.proc: subprocess.Popen | None = None
         self.userdir: Path | None = None
+        self._log = b""
 
     def __enter__(self) -> "Server":
         self.userdir = Path(tempfile.mkdtemp(prefix="nwc-e2e-"))
@@ -119,7 +120,7 @@ class Server:
             args, env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         )
-        # Non-blocking so read_stderr_tail won't wait for a full read
+        # Non-blocking so log() won't wait for a full read
         # or process exit when called from an assertion message.
         fd = self.proc.stderr.fileno()
         fcntl.fcntl(fd, fcntl.F_SETFL,
@@ -171,14 +172,18 @@ class Server:
         except OSError:
             return False
 
-    def read_stderr_tail(self, limit: int = 4096) -> str:
-        if not self.proc or not self.proc.stderr:
-            return ""
-        try:
-            chunk = os.read(self.proc.stderr.fileno(), limit)
-        except BlockingIOError:
-            return ""
-        return chunk.decode(errors="replace")[-2000:]
+    def log(self) -> str:
+        """All the server has written to stderr so far."""
+        if self.proc and self.proc.stderr and not self.proc.stderr.closed:
+            try:
+                while chunk := os.read(self.proc.stderr.fileno(), 65536):
+                    self._log += chunk
+            except BlockingIOError:
+                pass
+        return self._log.decode(errors="replace")
+
+    def read_stderr_tail(self, limit: int = 2000) -> str:
+        return self.log()[-limit:]
 
 
 def pack_header(packet_id: int, body: bytes) -> bytes:

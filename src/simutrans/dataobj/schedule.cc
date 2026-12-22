@@ -551,6 +551,11 @@ bool schedule_t::sscanf_schedule( const char *ptr )
 	p++;
 	// now scan the entries
 	while(  *p>0  ) {
+		// same limit as in append() and insert()
+		if(  entries.get_count() >= 254  ) {
+			dbg->error( "schedule_t::sscanf_schedule()","too many entries!" );
+			return false;
+		}
 		sint16 values[5];
 		for(  sint8 i=0;  i<5;  i++  ) {
 			values[i] = atoi( p );
