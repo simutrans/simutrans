@@ -287,14 +287,15 @@ class factorysearcher_t extends manager_t
         }
 
         // connection forbidden? planned? built?
-        if (state != industry_link_t.st_free) {
+        //if (state != industry_link_t.st_free) {
           if (state == industry_link_t.st_built  ||  state == industry_link_t.st_planned) {
             dbgprint(indent + ".. connection for " + good + " from " + s.get_name() + " to " + fab.get_name() + " already "
                  + (state == industry_link_t.st_built ? "built" : "planned") )
-            break
+            continue
+            //break
           }
-          continue // if connection state is 'failed'
-        }
+          //continue // if connection state is 'failed'
+        //}
 
         local oslot = s.output[good]
 

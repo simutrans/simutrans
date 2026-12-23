@@ -197,7 +197,7 @@ class rail_connector_t extends manager_t
               calc_route = test_route(our_player, c_end, c_start, planned_way)
 
               if ( calc_route == "No route" ) {
-                return r_t(RT_TOTAL_FAIL)
+                return error_handler() //r_t(RT_TOTAL_FAIL)
               }
 
               build_status = check_build_station(calc_route)

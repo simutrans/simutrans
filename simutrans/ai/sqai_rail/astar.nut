@@ -3200,6 +3200,12 @@ function build_double_track(start_field, wt, station_len) {
         }
 
       }
+
+      // check exist way ( TODO tunnel check )
+      if ( !tiles[way_len - 1].has_way(wt) || !tiles[0].has_way(wt) ) {
+        return false
+      }
+
       if ( b_tile == null ) {
         err = command_x.build_way(b_player, tiles[0], tiles_build[0], way_obj, true)
       } else {
@@ -5394,7 +5400,7 @@ function check_build_tunnel(route, wt) {
 
         if ( route[i+j].z == check_way_tile[1].z ) {
           j++
-          for ( local k = -1; k <= j; k++ ) {
+          for ( local k = -1; k < j; k++ ) {
             if ( dir.is_twoway(route[i+k].get_way_dirs(wt)) && !route[i+k].is_bridge() ) {
               tile_list.append(route[i+k])
               local sig = route[i+k].find_object(mo_signal)
@@ -5834,28 +5840,6 @@ function destroy_line(line_obj, good, link_obj) {
             //return true
           } else {
 
-          /*foreach(good, islot in end_f[0].output) {
-
-            // test for in-storage or in-transit goods
-            local st = end_f[0].get_desc().get_outputs()
-            foreach(t in st) {
-              gui.add_message_at(our_player, "### foreach(t in st) - t.keys() " + t.keys(), world.get_time())
-              local tt = t.keys()
-              for (local i = 0; i < tt.len(); i++) {
-                gui.add_message_at(our_player, "**** keys() - tt["+i+"] " + tt[i], world.get_time())
-              }
-              tt.clear()
-              tt = t.values()
-              for (local i = 0; i < tt.len(); i++) {
-                if ( i == 2 ) {
-                  gui.add_message_at(our_player, "**** values() - tt["+i+"].get_name() " + tt[i].get_name(), world.get_time())
-                } else {
-                  gui.add_message_at(our_player, "**** values() - tt["+i+"] " + tt[i], world.get_time())
-                }
-              }
-              //output_count += t
-            }
-          }*/
             if ( print_message_box == 1 || print_message_box == 3 ) {
               gui.add_message_at(our_player, "### factory end : count outputs good = " + output_count, world.get_time())
             }
@@ -6521,7 +6505,8 @@ function check_stations_connections() {
         }
 
         if ( search_line != null ) {
-          destroy_line(search_line, good, null) //halt_line
+          local erreg = destroy_line(search_line, good, null) //halt_line
+          link.state = industry_manager.st_missing
         }
 
         break

@@ -11,7 +11,7 @@ ai <- {}
 ai.short_description <- "AI player implementation road/ship/rail"
 
 ai.author <- "dwachs/Andarix"
-ai.version <- "0.10.2.3"
+ai.version <- "0.10.2.4"
 
 // includes
 include("basic")  // .. definition of basic node classes
@@ -122,7 +122,7 @@ function start(pl_nr)
   }
   //build_check_month += abs(player_count / our_player_nr)
   build_check_month += (abs(player_sai_count / 2) * world.get_time().ticks_per_month)
-  if ( ( player_sai_count % 2 ) == 0 ) {
+  if ( ( player_sai_count % 3 ) == 0 ) {
     factory_strategie = 1
     build_check_month -= world.get_time().ticks_per_month
   } else {

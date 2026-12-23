@@ -55,25 +55,20 @@ class industry_link_t
   build_cost_air  = 0
   // 1 - link has combined lines
   combined_link = 0
-  /*
-  double_ways_count   = 0 // count of double way build
-  double_ways_build   = 0 // double way build: 0 = no ; 1 = yes
-  optimize_way_line   = 0 // is way line optimize: 0 = no ; 1 = yes
-  destroy_line_month  = null // test month save
-  line_way_speed      = 0 // save way speed for line
-  build_line          = 0 // create line
-  next_vehicle_check  = 0 // save ticks for next vehicle check
-  */
+
   // next check needed if ticks > next_check
   // state == st_missing: check availability again
   // state == st_build: check for possible upgrades
   next_check = 0 // if world.get_time().ticks > next_check then state is set to free (for state == failed, missing)
+
+  planned_time = 0
 
   static st_free    = 0 /// not registered
   static st_planned = 1 /// link is planned
   static st_failed  = 2 /// construction failed, do not try again
   static st_built   = 3 /// connection successfully built
   static st_missing = 4 /// missing infrastructure, try again later
+  static st_other   = 5 /// other player link
 
   constructor(s,d,f)
   {
@@ -179,6 +174,20 @@ class industry_manager_t extends manager_t
         link_list[k].next_check = today_plus_months(12)
         link_list[k].state = 4
         //gui.add_message_at(our_player, "### link " + k + " ##  state = " + state, world.get_time())
+        break
+      case industry_link_t.st_planned:
+        link_list[k].planned_time = world.get_time().ticks
+
+        //link_list[k].next_check = today_plus_months(36)
+        //link_list[k].state = 4
+        //gui.add_message_at(our_player, "### link " + k + " ##  state = " + state, world.get_time())
+        break
+      case industry_link_t.st_other:
+
+        link_list[k].next_check = today_plus_months(36)
+        //link_list[k].state = 4
+        //gui.add_message_at(our_player, "### link " + k + " ##  state = " + state, world.get_time())
+        break
     }
   }
 
@@ -368,22 +377,49 @@ class industry_manager_t extends manager_t
    */
   function check_link(link)
   {
-    //gui.add_message_at(our_player, "#######" + link.f_src + " - " + link.f_src.get_name() + " - link.state " + link.state, world.get_time())
+    //if ( link.state ) {
+      //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + " - link.state " + link.state, world.get_time())
+      //if (link.lines.len()==0) gui.add_message_at(our_player, "####### link.lines.len() " + link.lines.len(), world.get_time())
+    //}
+
     switch(link.state) {
       case industry_link_t.st_free:
         break
       case industry_link_t.st_planned:
+        local time = world.get_time().ticks
+        local mnt = world.get_time().ticks_per_month
+        local p_time = link.planned_time
+        if ( (link.planned_time + ( 18 * world.get_time().ticks_per_month ) ) < world.get_time().ticks ) {
+          link.state = industry_link_t.st_missing
+          link.next_check = today_plus_months(12)
+          //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + " - set state plannned to missing ", world.get_time())
+        }
         return false
       case industry_link_t.st_built:
-        if (link.lines.len()==0) return false
+        if ( link.lines.len() == 0 ) {
+          link.state = industry_link_t.st_missing
+          link.next_check = today_plus_months(1)
+          return false
+        }
         break
       case industry_link_t.st_failed:
         break
       case industry_link_t.st_missing:
-        if (link.next_check >= world.get_time().ticks) return false
+        /*if (link.next_check >= world.get_time().ticks) return false
         // try to plan again
         link.state = industry_link_t.st_free
-        link.next_check = 0
+        link.next_check = today_plus_months(3)*/
+        return false
+      case industry_link_t.st_other:
+        // check link exists
+        //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + " - check other player links ", world.get_time())
+        local exists_links = check_factory_links(link.fsrc, link.fdest, link.freight, 0)
+        if ( exists_links == 0 ) {
+          link.state = industry_link_t.st_missing
+          link.next_check = today_plus_months(1)
+        } else {
+          link.next_check = today_plus_months(18)
+        }
         return false
     }
 

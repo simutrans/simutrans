@@ -59,7 +59,7 @@ class industry_connection_planner_t extends manager_t
   }
 
   /**
-   * Evaluates transport by road, rail and ships.
+   * Evaluates transport by road, rail, ships and air.
    * Returns the corresponding reports.
    * In addition, returns amphibious_connection_planner_t.
    * This planner will start to work if the connection by road, rail or ship did not succeed.
@@ -91,17 +91,24 @@ class industry_connection_planner_t extends manager_t
     if ( get_set_name() == "pak64" ) {
       if ( freight == "waste" && exists_links >= 1 ) {
         // waste not more lines
+        industry_manager.set_link_state(fsrc, fdest, freight, industry_link_t.st_other)
         return r_t(RT_TOTAL_FAIL)
       }
     }
 
+    local set_link_state = null
     if ( (freight_input < 700 || freight_output < 550) && exists_links >= 2 ) {
-      return r_t(RT_TOTAL_FAIL)
+      set_link_state = industry_link_t.st_other
     } else if ( (freight_input < 1500 || freight_output < 1250) && exists_links >= 3 ) {
-      return r_t(RT_TOTAL_FAIL)
+      set_link_state = industry_link_t.st_other
     } else if ( (freight_input > 1500 || freight_output > 1250) && exists_links >= 4 ) {
-      return r_t(RT_TOTAL_FAIL)
+      set_link_state = industry_link_t.st_other
     } else if ( exists_links > 4 ) {
+      set_link_state = industry_link_t.st_other
+    }
+    if ( set_link_state != null ) {
+      industry_manager.set_link_state(fsrc, fdest, freight, set_link_state)
+      link.next_check = today_plus_months(18)
       return r_t(RT_TOTAL_FAIL)
     }
 

@@ -133,17 +133,17 @@ class road_connector_t extends manager_t
             gui.add_message_at(our_player, "distance " + (calc_route.routes.len() + calc_route.bridge_lens), world.get_time())
           }
           if ( calc_route == "No route" ) {
-            return r_t(RT_TOTAL_FAIL)
+            return error_handler() //r_t(RT_TOTAL_FAIL)
           }
 
           // load station test 3 tiles empty
-          if ( fsrc.input.len() > 0 ) {
+          if ( fsrc.input.len() > 0 || ( fdest.output.len() > 0 && fsrc.input.len() > 0 ) ) {
             local i = calc_route.routes.len() - 1
             for ( local j = 0; j < 4; j++ ) {
-              gui.add_message_at(our_player, coord3d_to_string(calc_route.routes[i-j]) + " #### check tile for station ", world.get_time())
+              //gui.add_message_at(our_player, coord3d_to_string(calc_route.routes[i-j]) + " #### check tile for station ", world.get_time())
               if ( !test_tile_is_empty(calc_route.routes[i-j]) ) {
-                gui.add_message_at(our_player, coord3d_to_string(calc_route.routes[i-j]) + " #### not 3 tiles empty for station ", calc_route.routes[i-j])
-                return error_handler() //restart_with_phase0()
+                //gui.add_message_at(our_player, coord3d_to_string(calc_route.routes[i-j]) + " #### not 3 tiles empty for station ", calc_route.routes[i-j])
+                return  r_t(RT_TOTAL_FAIL) //restart_with_phase0() //error_handler()
               }
             }
 
