@@ -1148,6 +1148,7 @@ const char *tool_lower_t::check_pos( player_t *, koord3d pos )
 
 const char *tool_lower_t::work( player_t *player, koord3d pos )
 {
+
 	if (!check_dragging()) {
 		return NULL;
 	}
@@ -8303,7 +8304,7 @@ bool scenario_check_convoy(karte_t *welt, player_t *player, convoihandle_t cnv, 
 
 
 
-/* Handles all action of convois in depots. Needs a default param:
+/* Handles all action of convois routing (apart from self-destruct). Needs a default param:
  * [function],[convoi_id],addition stuff
  * following simple command exists:
  * 'x' : self destruct
@@ -8749,6 +8750,11 @@ bool tool_change_depot_t::init( player_t *player )
 
 	convoihandle_t cnv;
 	cnv.set_id( convoi_id );
+	// only copying may name a convoi on the road (see convoi_info_t)
+	if(  cnv.is_bound()  &&  tool!='c'  &&  !depot->get_convoy_list().is_contained(cnv)  ) {
+		dbg->warning("tool_change_depot_t::init", "convoi %d is not in depot at (%s)", convoi_id, pos.get_str());
+		return false;
+	}
 
 	// ok now do our stuff
 	switch(  tool  ) {
@@ -8792,7 +8798,7 @@ bool tool_change_depot_t::init( player_t *player )
 			break;
 		}
 		case 'c': { // copy this convoi
-			if(  cnv.is_bound()  ) {
+			if(  cnv.is_bound()  &&  cnv->get_owner()==depot->get_owner()  ) {
 				if(  convoihandle_t::is_exhausted()  ) {
 					if(  can_use_gui()  ) {
 						create_win( new news_img("Convoi handles exhausted!"), w_time_delete, magic_none );

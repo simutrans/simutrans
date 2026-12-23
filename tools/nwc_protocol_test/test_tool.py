@@ -16,7 +16,11 @@ from .test_auth_player import build as build_auth
 
 
 # src/simutrans/tool/simmenu.h
+TOOL_BUILD_WAY = 14 | 0x1000  # | GENERAL_TOOL
+TOOL_BUILD_DEPOT = 21 | 0x1000  # | GENERAL_TOOL
+TOOL_CHANGE_CONVOI = 24 | 0x2000  # | SIMPLE_TOOL
 TOOL_CHANGE_LINE = 25 | 0x2000  # | SIMPLE_TOOL
+TOOL_CHANGE_DEPOT = 26 | 0x2000  # | SIMPLE_TOOL
 TOOL_RENAME = 31 | 0x2000  # | SIMPLE_TOOL
 
 
@@ -95,3 +99,29 @@ class ToolTest(wire.ServerTestCase, unittest.TestCase):
                   tool_id=TOOL_CHANGE_LINE,
                   default_param=b"c,0,1,0,0|1|" + stops))
         self.assertIn("too many entries!", self.srv.log())
+
+    def test_depot_leaves_convoy_on_the_road_alone(self):
+        """A depot takes apart only a convoy that is in it, but it can
+        copy one on the road, as the convoy window does."""
+        map_counter = wire.map_counter(self.srv)
+
+        def run(tool_id, param, **kwargs):
+            wire.assert_survives_run(
+                self.srv,
+                build_auth(player_nr=0),
+                build(our_client_id=0, exec_flag=False, player_nr=0,
+                      map_counter=map_counter, tool_id=tool_id,
+                      default_param=param, **kwargs))
+
+        # tool_build_way_t: not the first click, start (5,5,0), not terraform only
+        run(TOOL_BUILD_WAY, b"asphalt_road", init=False, pos_x=5, pos_y=12,
+            custom_data=struct.pack("<BhhbB", 0, 5, 5, 0, 0))
+        run(TOOL_BUILD_DEPOT, b"CarDepot", init=False, pos_x=5, pos_y=5)
+        run(TOOL_CHANGE_DEPOT, b"a,5,5,0,0,Bus")
+        run(TOOL_CHANGE_CONVOI, b"g,1,0|1|5,12,0,0,0|5,7,0,0,0|")
+        run(TOOL_CHANGE_DEPOT, b"b,5,5,0,1,")
+        run(TOOL_CHANGE_DEPOT, b"d,5,5,0,1,")
+        self.assertIn("convoi 1 is not in depot", self.srv.log())
+        run(TOOL_CHANGE_DEPOT, b"c,5,5,0,1,")
+        run(TOOL_CHANGE_CONVOI, b"n,2")
+        self.assertNotIn("no convoy with id=2", self.srv.log())
