@@ -121,7 +121,7 @@ class industry_connection_planner_t extends manager_t
     }
 
     print("Plan link for " + freight + " from " + fsrc.get_name() + " at " + fsrc.x + "," + fsrc.y + " to "+ fdest.get_name() + " at " + fdest.x + "," + fdest.y)
-    if ( print_message_box == 0 ) {
+    if ( print_message_box > 0 ) {
       gui.add_message_at(our_player, "Plan link for " + freight + " from " + fsrc.get_name() + " at " + fsrc.x + "," + fsrc.y + " to "+ fdest.get_name() + " at " + fdest.x + "," + fdest.y, world.get_time())
     }
 
