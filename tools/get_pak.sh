@@ -210,7 +210,7 @@ paksets=( \
   "http://downloads.sourceforge.net/project/simutrans/pak64/125-0/simupak64-125-0.zip" \
   "http://downloads.sourceforge.net/project/simutrans/pak128/pak128%20for%20ST%20125.0%20up%20%282.10.3%29/simupak128-2-1023-for-125-0up.zip" \
   "http://downloads.sourceforge.net/project/simutrans/pak192.comic/pak192.comic%20V0.7.2/pak192-comic.zip" \
-  "http://simutrans-germany.com/pak.german/pak64.german_0-124-5-1-1_full.zip" \
+  "http://simutrans-germany.com/pak.german/pak64.german_0-125-0-0-2_full.zip" \
   "http://downloads.sourceforge.net/project/simutrans/PAK128.german/PAK128.german_2.4_for_ST_124.3.1/PAK128.german_2.4_for_ST_124.3.1.zip" \
   "http://downloads.sourceforge.net/project/simutrans/pak64.japan/123-0/simupak64.japan-123-0.zip" \
   "https://github.com/wa-st/pak-nippon/releases/download/v0.6.2/pak.nippon-v0.6.2.zip" \
