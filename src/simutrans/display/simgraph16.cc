@@ -329,8 +329,8 @@ static void            simgraph16_on_window_resized          (scr_size new_windo
 static bool            simgraph16_load_font                  (const char *fname, bool reload);
 //static image_id        simgraph16_register_image             (const image_t *image_in);
 //static void            simgraph16_free_all_images_above      (image_id above );
-static scr_rect        simgraph16_get_base_image_offset      (image_id image);
-static scr_rect        simgraph16_get_image_offset           (image_id image);
+//static scr_rect        simgraph16_get_base_image_offset      (image_id image);
+//static scr_rect        simgraph16_get_image_offset           (image_id image);
 static void            simgraph16_mark_img_dirty             (image_id image, scr_coord_val xp, scr_coord_val yp);
 static void            simgraph16_mark_rect_dirty_wc         (scr_coord_val x1, scr_coord_val y1, scr_coord_val x2, scr_coord_val y2);
 static void            simgraph16_mark_rect_dirty_clip       (scr_coord_val x1, scr_coord_val y1, scr_coord_val x2, scr_coord_val y2  CLIP_NUM_DEF);
@@ -339,7 +339,7 @@ static scr_size        simgraph16_get_screen_size            ();
 static void            simgraph16_set_texture_ptr            (void *);
 static void            simgraph16_set_screen_actual_width    (scr_coord_val w);
 static void            simgraph16_set_screen_height          (scr_coord_val const h);
-static scr_size        simgraph16_get_best_matching_size     (const image_id n, sint16 zoom_percent);
+//static scr_size        simgraph16_get_best_matching_size     (const image_id n, sint16 zoom_percent);
 //static void            simgraph16_fit_img_to_width           (const image_id n, sint16 new_w);
 static void            simgraph16_move_scroll_band           (scr_coord_val start_y, scr_coord_val x_offset, scr_coord_val h);
 static void            simgraph16_draw_img_aligned           (const image_id n, scr_rect area, int align, const bool dirty);
@@ -435,8 +435,8 @@ simgraph_t g_simgraph16 = {
 	/*.get_image_count             =*/ imagemanager_t::get_count,
 	/*.register_image              =*/ imagemanager_t::register_image,
 	/*.free_all_images_above       =*/ imagemanager_t::free_all_images_above,
-	/*.get_base_image_offset       =*/ simgraph16_get_base_image_offset,
-	/*.get_image_offset            =*/ simgraph16_get_image_offset,
+	/*.get_base_image_offset       =*/ imagemanager_t::get_base_image_offset,
+	/*.get_image_offset            =*/ imagemanager_t::get_image_offset,
 	/*.mark_img_dirty              =*/ simgraph16_mark_img_dirty,
 	/*.mark_rect_dirty_wc          =*/ simgraph16_mark_rect_dirty_wc,
 	/*.mark_rect_dirty_clip        =*/ simgraph16_mark_rect_dirty_clip,
@@ -445,7 +445,7 @@ simgraph_t g_simgraph16 = {
 	/*.set_texture_ptr             =*/ simgraph16_set_texture_ptr,
 	/*.set_screen_height           =*/ simgraph16_set_screen_height,
 	/*.set_screen_actual_width     =*/ simgraph16_set_screen_actual_width,
-	/*.get_best_matching_size      =*/ simgraph16_get_best_matching_size,
+	/*.get_best_matching_size      =*/ imagemanager_t::get_best_matching_size,
 	/*.fit_img_to_width            =*/ imagemanager_t::fit_img_to_width,
 	/*.move_scroll_band            =*/ simgraph16_move_scroll_band,
 	/*.set_image_procs             =*/ simgraph16_set_image_procs,
@@ -991,58 +991,7 @@ static int simgraph16_zoom_factor_down()
 }
 
 
-// get next smallest size when scaling to percent
-static scr_size simgraph16_get_best_matching_size(const image_id n, sint16 zoom_percent)
-{
-	img_t* image = imagemanager_t::get_base_image_size(n);
-	if (image  &&  image->h > 0) {
-		int new_w = (image->w * zoom_percent + 1) / 100;
-		for (int i = 0; i <= MAX_ZOOM_FACTOR; i++) {
-			int zoom_w = (image->w * g_simgraph16.zoom_num[i]) / g_simgraph16.zoom_den[i];
-			int zoom_h = (image->h * g_simgraph16.zoom_num[i]) / g_simgraph16.zoom_den[i];
-			if (zoom_w <= new_w) {
-				// first size smaller or equal to requested
-				return scr_size(zoom_w, zoom_h);
-			}
-		}
-	}
-	return scr_size(32, 32); // default size
-}
-
-
 // query offsets
-static scr_rect simgraph16_get_image_offset(image_id image)
-{
-	if(img_t *img = imagemanager_t::get_image_size(image)) {
-		return scr_rect{
-			img->x,
-			img->y,
-			img->w,
-			img->h
-		};
-	}
-	else {
-		return scr_rect{ 0, 0, 0, 0 };
-	}
-}
-
-
-// query un-zoomed offsets
-static scr_rect simgraph16_get_base_image_offset(image_id image)
-{
-	if (img_t* img = imagemanager_t::get_base_image_size(image)) {
-		return scr_rect{
-			img->x,
-			img->y,
-			img->w,
-			img->h
-		};
-	}
-	else {
-		return scr_rect{ 0, 0, 0, 0 };
-	}
-}
-
 // ------------------ display all kind of images from here on ------------------------------
 
 // forward declaration, implementation is further below

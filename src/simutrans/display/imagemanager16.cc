@@ -1014,6 +1014,36 @@ void imagemanager_t::rezoom()
 }
 
 
+// query actual size
+scr_rect imagemanager_t::get_image_offset(image_id image)
+{
+	if (img_t* img = get_image_size(image)) {
+		return scr_rect{
+			img->x,
+			img->y,
+			img->w,
+			img->h
+		};
+	}
+	return scr_rect{ 0, 0, 0, 0 };
+}
+
+
+// query un-zoomed size
+scr_rect imagemanager_t::get_base_image_offset(image_id image)
+{
+	if (img_t* img = get_base_image_size(image)) {
+		return scr_rect{
+			img->x,
+			img->y,
+			img->w,
+			img->h
+		};
+	}
+	return scr_rect{ 0, 0, 0, 0 };
+}
+
+
 // force a certain size on a image (for rescaling tool images)
 // base.data points to zoom_data!
 void imagemanager_t::fit_img_to_width(const image_id n, sint16 new_w)
@@ -1035,6 +1065,26 @@ void imagemanager_t::fit_img_to_width(const image_id n, sint16 new_w)
 		}
 	}
 }
+
+
+// get next smallest size when scaling to percent
+scr_size imagemanager_t::get_best_matching_size(const image_id n, sint16 zoom_percent)
+{
+	if (n < images.get_count()) {
+		imd& image = images[n];
+		int new_w = (image.base.w * zoom_percent + 1) / 100;
+		for (int i = 0; i <= MAX_ZOOM_FACTOR; i++) {
+			int zoom_w = (image.base.w * g_simgraph16.zoom_num[i]) / g_simgraph16.zoom_den[i];
+			int zoom_h = (image.base.h * g_simgraph16.zoom_num[i]) / g_simgraph16.zoom_den[i];
+			if (zoom_w <= new_w) {
+				// first size smaller or equal to requested
+				return scr_size(zoom_w, zoom_h);
+			}
+		}
+	}
+	return scr_size(32, 32); // default size
+}
+
 
 
 void imagemanager_t::init()

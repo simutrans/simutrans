@@ -21,6 +21,11 @@ struct img_t {
 #define TRANSPARENT_RUN (0x8000u)
 
 class imagemanager_t {
+private:
+	// base image (might be zoomed for unzoomable images)
+	static img_t* get_base_image_size(image_id id);
+
+
 public:
 	static void calc_base_pal_from_night_shift(const int night);
 
@@ -33,12 +38,19 @@ public:
 	// force a certain size on a image (for rescaling tool images)
 	static void fit_img_to_width(const image_id n, sint16 new_w);
 
-	// base image (might be zoomed for unzoomable images)
-	static img_t* get_base_image_size(image_id id);
+	// get next smallest size when scaling to percent
+	static scr_size get_best_matching_size(const image_id n, sint16 zoom_percent);
+
+	// query actual size
+	static scr_rect get_image_offset(image_id image);
+
+	// query un-zoomed size
+	static scr_rect get_base_image_offset(image_id image);
 
 	// attention, pointer is random
 	static img_t* get_image_size(image_id id);
 
+	// base image size, data pointer may be useless
 	static img_t* get_base_image(image_id id, uint8 player_nr);
 
 	// always recoded image (zoomed, daynight)
