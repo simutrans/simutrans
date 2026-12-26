@@ -2095,14 +2095,14 @@ class industry_manager_t extends manager_t
     /*if ( wt != wt_water && wt != wt_air ) {
       dist = route.len()
     } else */
-    if ( route.len == 0 ) {
+    if ( route.len() == 0 ) {
       local entries = line.get_schedule().entries
       local start_h = entries[0].get_halt(our_player)
       local end_h = entries[entries.len()-1].get_halt(our_player)
       local t = start_h.get_tile_list()
-      start_l = tile_x(t[0].x, t[0].y, t[0].z)
+      local start_l = tile_x(t[0].x, t[0].y, t[0].z)
       t = end_h.get_tile_list()
-      end_l = tile_x(t[0].x, t[0].y, t[0].z)
+      local end_l = tile_x(t[0].x, t[0].y, t[0].z)
       dist = abs(start_l.x - end_l.x) + abs(start_l.y - end_l.y)
     } else {
       dist = route.len()
