@@ -18,6 +18,8 @@ struct img_t {
 	PIXVAL* data;
 };
 
+#define RGBMAPSIZE (0x8000+LIGHT_COUNT+MAX_PLAYER_COUNT+1024 /* 343 transparent */)
+
 #define TRANSPARENT_RUN (0x8000u)
 
 class imagemanager_t {
@@ -54,7 +56,7 @@ public:
 	static img_t* get_base_image(image_id id, uint8 player_nr);
 
 	// always recoded image (zoomed, daynight)
-	static img_t* get_image(image_id id, uint8 player_nr);
+	static img_t* get_image(image_id id, uint8 player_nr, bool day_night=true);
 
 	static uint32 get_count();
 

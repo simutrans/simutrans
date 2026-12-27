@@ -26,8 +26,6 @@ static pthread_mutex_t recode_img_mutex;
 
 /******************** color functions *****************************/
 
-#define RGBMAPSIZE (0x8000+LIGHT_COUNT+MAX_PLAYER_COUNT+1024 /* 343 transparent */)
-
 /*
  * mapping tables for RGB 555 to actual output format
  * plus the special (player, day&night) colors appended
@@ -39,7 +37,7 @@ static pthread_mutex_t recode_img_mutex;
  * The following transparent colors are not in the colortable
  * 0x0x83F3 - 0xFFA1: 3 4 3 RGB transparent colors in 31 transparency levels
  */
-static PIXVAL rgbmap_day_night[RGBMAPSIZE];
+PIXVAL rgbmap_day_night[RGBMAPSIZE];
 
 /*
  * same as rgbmap_day_night, but always daytime colors
@@ -47,18 +45,11 @@ static PIXVAL rgbmap_day_night[RGBMAPSIZE];
 static PIXVAL rgbmap_all_day[RGBMAPSIZE];
 
 /*
- * used by pixel copy functions, is one of rgbmap_day_night
- * rgbmap_all_day
- */
-PIXVAL* rgbmap_current = 0;
-
-
-/*
  * mapping table for special-colors (AI player colors)
  * to actual output format - day&night mode
  * 16 sets of 16 colors
  */
-static PIXVAL specialcolormap_day_night[256];
+PIXVAL specialcolormap_day_night[256];
 
 
 /*
@@ -72,8 +63,9 @@ PIXVAL specialcolormap_all_day[256];
 #define TRANSPARENT_RUN (0x8000u)
 
 #define PIXVAL_SPECIAL_COLOR_START (0x8000)
-#define PIXVAL_TRANSPARENT_START (0x8020+(31*31))
-#define PIXVAL_TRANSPARENT_END (0x8020+(16*31)+(0x3FF*31))
+#define PIXVAL_TRANSPARENT_SPECIAL_START (0x8020)
+#define PIXVAL_TRANSPARENT_RGB343_START (0x8020+(31*31))
+#define PIXVAL_TRANSPARENT_END (0x8020+(31*31)+(1024*31))
 
 static int light_level = 0;
 
@@ -105,7 +97,7 @@ static uint8 player_night = 0xFF;
 static uint8 player_day = 0xFF;
 
 
-void activate_player_color(sint8 player_nr, bool daynight)
+const PIXVAL *activate_player_color(sint8 player_nr, bool daynight)
 {
 	// caches the last settings
 	if (!daynight) {
@@ -117,7 +109,7 @@ void activate_player_color(sint8 player_nr, bool daynight)
 				rgbmap_all_day[0x8008 + i] = specialcolormap_all_day[player_offsets[player_day][1] + i];
 			}
 		}
-		rgbmap_current = rgbmap_all_day;
+		return rgbmap_all_day;
 	}
 	else {
 		// changing color table
@@ -129,7 +121,7 @@ void activate_player_color(sint8 player_nr, bool daynight)
 				rgbmap_day_night[0x8008 + i] = specialcolormap_day_night[player_offsets[player_night][1] + i];
 			}
 		}
-		rgbmap_current = rgbmap_day_night;
+		return rgbmap_day_night;
 	}
 }
 
@@ -333,7 +325,7 @@ PIXVAL pixval_to_rgb343(PIXVAL rgb)
 /**
  * Convert a certain image data to actual output data
  */
-static void recode_img_src_target(scr_coord_val h, PIXVAL* src, PIXVAL* target)
+static void recode_img_src_target(scr_coord_val h, PIXVAL* src, PIXVAL* target, const PIXVAL *rgbmap)
 {
 	if (h > 0) {
 		do {
@@ -345,24 +337,14 @@ static void recode_img_src_target(scr_coord_val h, PIXVAL* src, PIXVAL* target)
 				if (runlen & TRANSPARENT_RUN) {
 					runlen &= ~TRANSPARENT_RUN;
 					while (runlen--) {
-						if (*src < 0x8020 + (31 * 16)) {
-							// expand transparent player color
-							const uint8 alpha = (*src - 0x8020) % 31;
-							const PIXVAL colour = rgbmap_current[(*src - 0x8020) / 31 + 0x8000];
-
-							*target++ = 0x8020 + 31 * 31 + pixval_to_rgb343(colour) * 31 + alpha;
-							src++;
-						}
-						else {
-							// other transparent colors are not darkened
-							*target++ = *src++;
-						}
+						// transparent colors are darkened via lookup in the blend loop
+						*target++ = *src++;
 					}
 				}
 				else {
 					// now just convert the color pixels
 					while (runlen--) {
-						*target++ = rgbmap_current[*src++];
+						*target++ = rgbmap[*src++];
 					}
 				}
 				// next clear run or zero = end
@@ -375,7 +357,7 @@ static void recode_img_src_target(scr_coord_val h, PIXVAL* src, PIXVAL* target)
 /**
  * Handles the conversion of an image to the output color
  */
-static void recode_img(const image_id n, const sint8 player_nr)
+static void recode_img(const image_id n, const sint8 player_nr, bool daynight)
 {
 	// may this image be zoomed
 	imd& im = images[n];
@@ -398,8 +380,7 @@ static void recode_img(const image_id n, const sint8 player_nr)
 		dest = MALLOCN(PIXVAL, im.zoom_data ? im.zoom_len : im.base_len);
 	}
 	// contains now the player color ...
-	activate_player_color(player_nr, true);
-	recode_img_src_target(im.img.h, src, dest);
+	recode_img_src_target(im.img.h, src, dest, activate_player_color(player_nr, daynight));
 	im.player_flags &= ~(1 << player_nr);
 #ifdef MULTI_THREAD
 	pthread_mutex_unlock(&recode_img_mutex);
@@ -433,8 +414,7 @@ static void recode_base_img(const image_id n, const sint8 player_nr)
 		dest = MALLOCN(PIXVAL, len);
 	}
 	// contains now the player color for day ...
-	activate_player_color(player_nr, false);
-	recode_img_src_target(h, src, dest);
+	recode_img_src_target(h, src, dest, activate_player_color(player_nr, false));
 	im.base_player_flags &= ~(1 << player_nr);
 #ifdef MULTI_THREAD
 	pthread_mutex_unlock(&recode_img_mutex);
@@ -1148,7 +1128,6 @@ img_t* imagemanager_t::get_image_size(image_id id)
 	if (id < images.get_count()) {
 		if (images[id].recode_flags & FLAG_REZOOM) {
 			rezoom_img(id, gfx->get_zoom_factor());
-			recode_img(id, 0);
 		}
 		return reinterpret_cast<img_t*>(&(images[id].img));
 	}
@@ -1194,7 +1173,7 @@ img_t* imagemanager_t::get_base_image(image_id id, uint8 player_nr)
 }
 
 
-img_t* imagemanager_t::get_image(image_id id, uint8 player_nr)
+img_t* imagemanager_t::get_image(image_id id, uint8 player_nr, bool daynight)
 {
    if (id < images.get_count()) {
 		// need to go to nightmode and or rezoomed?
@@ -1202,10 +1181,10 @@ img_t* imagemanager_t::get_image(image_id id, uint8 player_nr)
 	   if (im.recode_flags & FLAG_HAS_PLAYER_COLOR) {
 		   if ((im.recode_flags & FLAG_REZOOM)) {
 			   rezoom_img(id, gfx->get_zoom_factor());
-			   recode_img(id, player_nr);
+			   recode_img(id, player_nr, daynight);
 		   }
 		   else if (im.player_flags & (1 << player_nr)) {
-			   recode_img(id, player_nr);
+			   recode_img(id, player_nr, daynight);
 		   }
 		   im.img.data = im.player_data[player_nr];
 		   return &(im.img);
@@ -1213,10 +1192,10 @@ img_t* imagemanager_t::get_image(image_id id, uint8 player_nr)
 	   else {
 		   if ((im.recode_flags & FLAG_REZOOM)) {
 			   rezoom_img(id, gfx->get_zoom_factor());
-			   recode_img(id, 0);
+			   recode_img(id, 0, daynight);
 		   }
 		   else if (im.player_flags & 1) {
-			   recode_img(id, 0);
+			   recode_img(id, 0, daynight);
 		   }
 		   im.img.data = im.recoded_data;
 		   return &(im.img);

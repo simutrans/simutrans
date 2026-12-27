@@ -278,8 +278,9 @@ static scr_coord_val disp_width         = 640; // pitch (in pixels) of the rende
 static scr_coord_val disp_actual_width  = 640; // window width
 static scr_coord_val disp_height        = 480; // window height
 
-// from imagemanager_t
-extern PIXVAL* rgbmap_current;
+// from imagemanager_t for blending
+extern PIXVAL rgbmap_day_night[RGBMAPSIZE];
+extern PIXVAL rgbmap_all_day[RGBMAPSIZE];
 
 // palette colors to PIXVAL
 extern PIXVAL specialcolormap_all_day[256];
@@ -930,7 +931,7 @@ static void simgraph16_mark_rect_dirty_clip(scr_coord_val x1, scr_coord_val y1, 
  */
 static void simgraph16_mark_screen_dirty()
 {
-	memset( tile_dirty, 0xFFFFFFFF, sizeof(uint32) * tile_buffer_length );
+	memset( tile_dirty, 0xFF, sizeof(uint32) * tile_buffer_length );
 }
 
 
@@ -1008,6 +1009,8 @@ static inline void pixcopy(PIXVAL *dest, const PIXVAL *src, const PIXVAL * const
 	}
 }
 
+// from imagemanager_t for blending
+extern PIXVAL rgbmap_all_day[RGBMAPSIZE];
 
 /**
  * Composite semi-transparent pixels that are already in SCREEN space.
@@ -1022,8 +1025,9 @@ static inline void colorpixcopy_screen(PIXVAL* dest, const PIXVAL* src, const PI
 		// a semi-transparent pixel
 		uint16 aux   = *src++ - 0x8020;
 		uint16 alpha = (aux % 31) + 1;
-		// the transparent colors do not darken, since they darken an already dark landscape => does not matte which colormaps
-		*dest = colors_blend_alpha32(*dest, rgbmap_current[0x8000 + aux / 31], alpha);
+		aux /= 31;
+		// the transparent colors do darken itherwise the shadows would be brighten the background
+		*dest = colors_blend_alpha32(*dest, rgbmap_day_night[0x8000 + aux], alpha);
 		dest++;
 	}
 }
@@ -1696,8 +1700,8 @@ inline static void alpha(PIXVAL *dest, const PIXVAL *src, const PIXVAL *alphamap
 		}
 		else if(  alpha_value > 0  ) {
 			alpha_value = alpha_value > 15 ? alpha_value + 1 : alpha_value;
-
-			*dest = colors_blend_alpha32(*dest, *src, alpha_value);
+			PIXVAL fg = *src < 0x8020 ? *src : rgbmap_day_night[0x8000 + (*src - 0x8020) / 31];
+			*dest = colors_blend_alpha32(*dest, fg, alpha_value);
 		}
 
 		dest++;
@@ -1816,7 +1820,7 @@ static void simgraph16_draw_rezoomed_img_blend(const image_id n, scr_coord_val x
 static void simgraph16_draw_rezoomed_img_alpha(const image_id n, const image_id alpha_n, const unsigned alpha_flags, scr_coord_val xp, scr_coord_val yp, const sint8 /*player_nr*/, const FLAGGED_PIXVAL color_index, const bool /*daynight*/, const bool dirty  CLIP_NUM_DEF)
 {
 	img_t* image = imagemanager_t::get_image(n, 0);
-	img_t* alpha_image = imagemanager_t::get_image(alpha_n, 0);
+	img_t* alpha_image = imagemanager_t::get_image(alpha_n, 0, false);	// no darkened
 	if(  image  &&  alpha_image  ) {
        PIXVAL *sp = image->data;
 		// alphamap image uses base data as we don't want to recode
