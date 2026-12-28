@@ -146,6 +146,9 @@ class industry_manager_t extends manager_t
       // not existing - create entry
       local l = industry_link_t(src, des, fre)
       l.state = state
+      //l.fsrc  = src
+      //l.fdesc = des
+      //l.freight = fre
       link_list[k] <- l
     }
 
@@ -159,10 +162,10 @@ class industry_manager_t extends manager_t
         text += coord(des.x, des.y).href(des.get_name()) + "<br>"
 
         if ( des.output.len() == 0 ) {
-            build_check_month = world.get_time().ticks + (3 * world.get_time().ticks_per_month)
+            build_check_month = today_plus_months(3)
             //gui.add_message_at(our_player, "### " + des.get_name() + " ## end consumer set build_check_month = " + build_check_month, world.get_time())
         } else {
-            build_check_month = world.get_time().ticks + world.get_time().ticks_per_month
+            build_check_month = today_plus_months(1)
             //gui.add_message_at(our_player, "### " + des.get_name() + " ##  set build_check_month = " + build_check_month, world.get_time())
         }
         break
@@ -377,10 +380,11 @@ class industry_manager_t extends manager_t
    */
   function check_link(link)
   {
-    //if ( link.state ) {
-      //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + " - link.state " + link.state, world.get_time())
+    if ( link.state && link.state != 1 && link.state != 3 && link.next_check < world.get_time().ticks ) {
+      local state_name = ["free", "planned", "failed", "build", "missing", "other"]
+      //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + "  " + link.f_dest + " - link.state " + state_name[link.state], world.get_time())
       //if (link.lines.len()==0) gui.add_message_at(our_player, "####### link.lines.len() " + link.lines.len(), world.get_time())
-    //}
+    }
 
     switch(link.state) {
       case industry_link_t.st_free:
@@ -395,6 +399,9 @@ class industry_manager_t extends manager_t
           //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + " - set state plannned to missing ", world.get_time())
         }
         return false
+        break
+      case industry_link_t.st_failed:
+        break
       case industry_link_t.st_built:
         if ( link.lines.len() == 0 ) {
           link.state = industry_link_t.st_missing
@@ -402,18 +409,20 @@ class industry_manager_t extends manager_t
           return false
         }
         break
-      case industry_link_t.st_failed:
-        break
       case industry_link_t.st_missing:
-        /*if (link.next_check >= world.get_time().ticks) return false
-        // try to plan again
-        link.state = industry_link_t.st_free
-        link.next_check = today_plus_months(3)*/
+        local exists_links = check_factory_links(link.f_src, link.f_dest, link.freight.get_name(), 0)
+        if ( exists_links == 0 && link.next_check < world.get_time().ticks ) {
+          link.state = industry_link_t.st_free
+          link.next_check = today_plus_months(1)
+        } else {
+          link.state = industry_link_t.st_other
+        }
         return false
+        break
       case industry_link_t.st_other:
         // check link exists
         //gui.add_message_at(our_player, "####### " + link.f_src.get_name() + "  " + link.f_src + " - " + link.f_dest.get_name() + " - check other player links ", world.get_time())
-        local exists_links = check_factory_links(link.fsrc, link.fdest, link.freight, 0)
+        local exists_links = check_factory_links(link.f_src, link.f_dest, link.freight.get_name(), 0)
         if ( exists_links == 0 ) {
           link.state = industry_link_t.st_missing
           link.next_check = today_plus_months(1)
@@ -421,6 +430,7 @@ class industry_manager_t extends manager_t
           link.next_check = today_plus_months(18)
         }
         return false
+        break
     }
 
     // iterate through all lines
@@ -430,6 +440,7 @@ class industry_manager_t extends manager_t
         if ( line.next_vehicle_check < world.get_time().ticks ) {
           check_link_line(link, line)
         }
+        link.next_check = today_plus_months(1)
       } else {
         //gui.add_message_at(our_player, "####### invalid line " + line, world.get_time())
         link.lines.remove(index)
@@ -2108,6 +2119,7 @@ class industry_manager_t extends manager_t
       dist = route.len()
       //dist = abs(route[0].x - route[route.len()-1].x) + abs(route[0].y - route[route.len()-1].y)
     }
+    //gui.add_message_at(our_player, "2113 ### upgrade_link_line() route.len() " + route.len(), world.get_time())
 
     //local wt = wt
     // TODO do something smarter

@@ -70,7 +70,7 @@ class factorysearcher_t extends manager_t
       froot = null
     }
 
-    if (method == 0) {
+    if (method == 1) {
       // traditional method, taken from C++ implementation
       // of Freight AI
 
@@ -271,6 +271,7 @@ class factorysearcher_t extends manager_t
       // check for current supply
       if ( 4*(islot.get_storage()[0] + islot.get_in_transit()[0]) > islot.max_storage) {
         dbgprint(indent + ".. enough supply of " + good)
+        //gui.add_message_at(our_player, ".. Factory " + fab.get_name() + " at " + fab.x + "," + fab.y + " enough supply for " + good, world.get_time())
         continue
       }
 

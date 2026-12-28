@@ -588,7 +588,9 @@ class rail_connector_t extends manager_t
         }
 
     }
-      //gui.add_message_at(pl, "finalize industry_manager.set_link_state ", world.get_time())
+
+    //gui.add_message_at(pl, "finalize industry_manager.set_link_state ", world.get_time())
+    //gui.add_message_at(pl, "build rail finalize = " + finalize, world.get_time())
 
     if (finalize) {
       industry_manager.set_link_state(fsrc, fdest, freight, industry_link_t.st_built)

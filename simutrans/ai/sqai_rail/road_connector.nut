@@ -489,6 +489,8 @@ class road_connector_t extends manager_t
         }
     }
 
+    //gui.add_message_at(pl, "build road finalize = " + finalize, world.get_time())
+
     if (finalize) {
       industry_manager.set_link_state(fsrc, fdest, freight, industry_link_t.st_built)
       if ( industry_manager.get_combined_link(fsrc, fdest, freight) > 0 ) {

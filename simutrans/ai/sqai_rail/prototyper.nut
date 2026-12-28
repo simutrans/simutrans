@@ -369,6 +369,7 @@ class prototyper_t extends node_t
       if (test.can_be_last() && !c.missing_freight  &&  c.min_top_speed >= min_speed) {
         // evaluate this candidate
         //gui.add_message_at(our_player, "valuate: " + valuate, world.get_time())
+        //gui.add_message_at(our_player, "test.get_name(): " + test.get_name(), world.get_time())
         if (valuate) {
           local value = valuate.call(getroottable(), c)
           if ( print_message_box == 4 ) {
@@ -461,6 +462,7 @@ class valuator_simple_t {
     // needed convoys to transport everything
     local n1 = max(1, volume * 2 * distance / (tpm * cnv.capacity))
 
+    //gui.add_message_at(our_player, "### valuate_monthly_transport(cnv) distance " + distance, world.get_time())
     // realistic number of convoys
     local ncnv = min(n1, min(max_cnvs, max(distance / 8, 3) ) )
     cnv.nr_convoys = ncnv
