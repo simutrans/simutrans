@@ -104,24 +104,10 @@ gui_settings_t::gui_settings_t()
 		add_component(&screen_scale_auto);
 	}
 	end_table();
-
 	new_component<gui_fill_t>();
 
-	// screen scale number input
+	icon_zoom = 0;
 	new_component<gui_label_t>("Icon size:");
-	base_icon_height = 32;
-	if (tool_t::general_tool[TOOL_QUERY]->get_icon(NULL) != IMG_EMPTY)
-	{
-		scr_rect r = gfx->get_base_image_offset(tool_t::general_tool[TOOL_QUERY]->get_icon(NULL));
-		base_icon_height = r.h;
-	}
-	// find current zoom factor
-	for (icon_zoom = 0; icon_zoom <= MAX_ZOOM_FACTOR; icon_zoom++) {
-		if (env_t::iconsize.h >= (base_icon_height * gfx->zoom_num[icon_zoom]) / gfx->zoom_den[icon_zoom]) {
-			// since we go from large size
-			break;
-		}
-	}
 	add_table(2, 0);
 	{
 		icon_scale_down.set_typ(button_t::arrowleft);
@@ -133,6 +119,16 @@ gui_settings_t::gui_settings_t()
 	}
 	end_table();
 	new_component<gui_fill_t>();
+
+	// find out if at limits
+	{
+		image_id id = tool_t::general_tool[TOOL_QUERY]->get_icon(NULL);
+		int max_w = gfx->fit_img_to_width(id, 10000);
+		int min_w = gfx->fit_img_to_width(id, 1);
+		icon_scale_up.enable(env_t::iconsize.w < max_w);
+		icon_scale_down.enable(env_t::iconsize.w > min_w);
+		gfx->fit_img_to_width(id, env_t::iconsize.w);
+	}
 
 	// position of menu
 	new_component<gui_label_t>("Toolbar position:");
@@ -245,33 +241,42 @@ bool gui_settings_t::action_triggered(gui_action_creator_t *comp, value_t v)
 		screen_scale_numinp.set_value(dr_get_screen_scale());
 	}
 	else if (comp == &icon_scale_down) {
-		if (icon_zoom < MAX_ZOOM_FACTOR) {
-			icon_scale_up.enable(true);
-			icon_zoom++;
-			goto icon_resize;
-		}
-		icon_scale_down.enable(false);
+		icon_zoom = +1;
 	}
 	else if (comp == &icon_scale_up) {
-		if (icon_zoom > 0) {
-			icon_scale_down.enable(true);
-			icon_zoom--;
-			goto icon_resize;
-		}
-		icon_scale_up.enable(false);
+		icon_zoom = -1;
 	}
 
-	return true;
+	//  resize icons?
+	if (icon_zoom) {
+		// get current unzoomed width
+		image_id id = tool_t::general_tool[TOOL_QUERY]->get_icon(NULL);
+		int max_w = gfx->fit_img_to_width(id, 10000);
+		int base_w = (gfx->zoom_den[0] * max_w) / (gfx->zoom_num[0]);
 
-icon_resize:
-	scr_coord_val new_size = (gfx->zoom_num[icon_zoom] * base_icon_height) / gfx->zoom_den[icon_zoom];
-	env_t::iconsize.h = env_t::iconsize.w = new_size;
+		// find current zoom factor
+		int cur_zoom;
+		for (cur_zoom = 0; cur_zoom <= MAX_ZOOM_FACTOR; cur_zoom++) {
+			if (env_t::iconsize.w == (base_w * gfx->zoom_num[cur_zoom]) / gfx->zoom_den[cur_zoom]) {
+				// since we go from large size
+				break;
+			}
+		}
 
-	// reload windows to update
-	event_t* ev = new event_t();
-	ev->ev_class = EVENT_SYSTEM;
-	ev->ev_code = SYSTEM_RELOAD_WINDOWS;
-	queue_event(ev);
+		// apply new width
+		icon_zoom += cur_zoom;
+		if (icon_zoom >= 0 && icon_zoom <= MAX_ZOOM_FACTOR) {
+			env_t::iconsize.h = env_t::iconsize.w = (base_w * gfx->zoom_num[icon_zoom]) / gfx->zoom_den[icon_zoom];
+			gfx->fit_img_to_width(id, env_t::iconsize.w);  // or we might get the 
+		}
+
+		// reload windows to update
+		event_t* ev = new event_t();
+		ev->ev_class = EVENT_SYSTEM;
+		ev->ev_code = SYSTEM_RELOAD_WINDOWS;
+		queue_event(ev);
+	}
+
 	return true;
 }
 

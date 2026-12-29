@@ -341,7 +341,7 @@ static void            simgraph16_set_texture_ptr            (void *);
 static void            simgraph16_set_screen_actual_width    (scr_coord_val w);
 static void            simgraph16_set_screen_height          (scr_coord_val const h);
 //static scr_size        simgraph16_get_best_matching_size     (const image_id n, sint16 zoom_percent);
-//static void            simgraph16_fit_img_to_width           (const image_id n, sint16 new_w);
+//static scr_coord_val   simgraph16_fit_img_to_width           (const image_id n, sint16 new_w);
 static void            simgraph16_move_scroll_band           (scr_coord_val start_y, scr_coord_val x_offset, scr_coord_val h);
 static void            simgraph16_draw_img_aligned           (const image_id n, scr_rect area, int align, const bool dirty);
 static void            simgraph16_set_image_procs            (bool is_global);

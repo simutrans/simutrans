@@ -46,7 +46,7 @@ static void            simgraph0_set_texture_ptr            (void*);
 static void            simgraph0_set_screen_actual_width    (scr_coord_val w);
 static void            simgraph0_set_screen_height          (scr_coord_val const h);
 static scr_size        simgraph0_get_best_matching_size     (const image_id n, sint16 zoom_percent);
-static void            simgraph0_fit_img_to_width           (const image_id n, sint16 new_w);
+static scr_coord_val   simgraph0_fit_img_to_width           (const image_id n, sint16 new_w);
 static void            simgraph0_move_scroll_band           (scr_coord_val start_y, scr_coord_val x_offset, scr_coord_val h);
 static void            simgraph0_set_image_procs            (bool is_global);
 static void            simgraph0_draw_img_aligned           (const image_id n, scr_rect area, int align, const bool dirty);
@@ -413,8 +413,9 @@ static void simgraph0_draw_base_img(const image_id, scr_coord_val, scr_coord_val
 {
 }
 
-static void simgraph0_fit_img_to_width( const image_id, sint16)
+static scr_coord_val simgraph0_fit_img_to_width( const image_id, sint16)
 {
+	return 32;
 }
 
 static void simgraph0_draw_stretch_map(const stretch_map_t &, scr_rect)

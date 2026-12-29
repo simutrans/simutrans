@@ -1026,10 +1026,10 @@ scr_rect imagemanager_t::get_base_image_offset(image_id image)
 
 // force a certain size on a image (for rescaling tool images)
 // base.data points to zoom_data!
-void imagemanager_t::fit_img_to_width(const image_id n, sint16 new_w)
+scr_coord_val imagemanager_t::fit_img_to_width(const image_id n, sint16 new_w)
 {
 	if (n < images.get_count()) {
-		imd &image = images[n];
+		imd& image = images[n];
 		if (image.base.h > 0 && image.img.w != new_w) {
 			for (int i = 0; i <= MAX_ZOOM_FACTOR; i++) {
 				int zoom_w = (image.base.w * g_simgraph16.zoom_num[i]) / g_simgraph16.zoom_den[i];
@@ -1037,9 +1037,24 @@ void imagemanager_t::fit_img_to_width(const image_id n, sint16 new_w)
 					uint8 old_zoom_flag = image.recode_flags & FLAG_ZOOMABLE;
 					image.recode_flags |= FLAG_REZOOM | FLAG_ZOOMABLE;
 					rezoom_img(n, i);
+					if (image.recode_flags & FLAG_HAS_PLAYER_COLOR) {
+						if (image.base_player_data) {
+							for (uint8 i = 0; i < MAX_PLAYER_COUNT; i++) {
+								if (image.base_player_data[i] != NULL) {
+									free(image.base_player_data[i]);
+									image.base_player_data[i] = NULL;
+								}
+							}
+						}
+					}
+					else {
+						free(image.base_recoded_data);
+						image.base_recoded_data = NULL;
+					}
+					image.base_player_flags = 0xFFFF;
 					image.recode_flags &= ~FLAG_ZOOMABLE;
 					image.recode_flags |= old_zoom_flag;
-					return;
+					return image.img.w;
 				}
 			}
 		}

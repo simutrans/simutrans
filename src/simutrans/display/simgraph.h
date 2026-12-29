@@ -212,7 +212,7 @@ struct simgraph_t
 	scr_size (*get_best_matching_size)(image_id n, sint16 zoom_percent);
 
 	/// force a certain size on a image (for rescaling tool images)
-	void (*fit_img_to_width)(image_id n, sint16 new_w);
+	scr_coord_val (*fit_img_to_width)(image_id n, sint16 new_w);
 
 	/// scrolls horizontally @p x_offset pixels to the left, will ignore clipping etc.
 	void (*move_scroll_band)(scr_coord_val start_y, scr_coord_val x_offset, scr_coord_val h);

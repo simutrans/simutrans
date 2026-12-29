@@ -38,7 +38,7 @@ public:
 	static image_id register_image(const image_t *image_in);
 
 	// force a certain size on a image (for rescaling tool images)
-	static void fit_img_to_width(const image_id n, sint16 new_w);
+	static scr_coord_val fit_img_to_width(const image_id n, sint16 new_w);
 
 	// get next smallest size when scaling to percent
 	static scr_size get_best_matching_size(const image_id n, sint16 zoom_percent);
